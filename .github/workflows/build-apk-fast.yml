@@ -1,8 +1,10 @@
-name: Build apk Fast (mkpkg, no SDK)
+name: Build ipk+apk Fast (no SDK)
 
-# 手搓打包链路:pack/mkapk.sh + alpine:edge 容器里的 apk mkpkg
-# 全程约 20~40 秒(对比 SDK 的 4-7 分钟),产物与 SDK 构建等价。
-# 仅手动触发,避免与原有两条 SDK workflow 重复发布。
+# 手搓双包链路:pack/mkipk.sh(opkg, ≤24.10) + pack/mkapk.sh(apk, 25.x)
+# 全程 <1 分钟(对比 SDK 的 4-7 分钟),产物与 SDK 构建等价:
+#   - ipk:tar.gz 容器 + ustar 头(已在 openwrt 24.10 rootfs 实测安装/卸载)
+#   - apk:alpine:edge 容器 apk mkpkg(已实测安装/升级/零 xattr 告警)
+# 仅手动触发;正式发布仍走 build-release.yml(SDK 矩阵)。
 
 on:
   workflow_dispatch:
@@ -23,15 +25,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Build apk with mkpkg (docker mode)
+      - name: Build ipk + apk
         shell: sh
         run: |
           ARGS=""
           if [ -n "${{ inputs.version }}" ]; then ARGS="$ARGS -V ${{ inputs.version }}"; fi
           if [ -n "${{ inputs.release }}" ]; then ARGS="$ARGS -r ${{ inputs.release }}"; fi
+          sh pack/mkipk.sh $ARGS
           sh pack/mkapk.sh $ARGS
           ls -la dist/
-          # 完整性自检:元数据无 xattr、依赖解析信息在
+
+      - name: Self-check ipk (real opkg, OpenWrt 24.10 rootfs)
+        shell: sh
+        run: |
+          docker run --rm -v "$PWD/dist:/d" openwrt/rootfs:x86_64-openwrt-24.10 sh -c '
+            set -e
+            mkdir -p /var/lock
+            f=$(ls /d/*.ipk | head -1)
+            opkg install --force-depends "$f" >/dev/null
+            test -x /usr/libexec/rpcd/luci-app-run || exit 1
+            test -x /www/cgi-bin/luci-app-run-upload || exit 1
+            test -f /www/luci-static/resources/view/run/index.js || exit 1
+            opkg remove luci-app-run >/dev/null
+            test ! -e /usr/libexec/rpcd/luci-app-run || exit 1
+            echo "IPK install/remove OK: $f"
+          '
+
+      - name: Self-check apk (no xattr pollution)
+        shell: sh
+        run: |
           docker run --rm -v "$PWD/dist:/d" alpine:edge sh -c '
             f=$(ls /d/*.apk | head -1)
             n=$(apk adbdump "$f" | grep -c xattr)
@@ -39,8 +61,10 @@ jobs:
             [ "$n" = "0" ]
           '
 
-      - name: Upload apk artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: luci-app-run-apk
-          path: dist/*.apk
+          name: luci-app-run-packages
+          path: |
+            dist/*.ipk
+            dist/*.apk
