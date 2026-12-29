@@ -123,10 +123,9 @@ var PROJECT_URL = 'https://github.com/wukongdaily/luci-app-run';
 
 var CSS = [
 	'.run-page{width:100%}',
-	'.run-head{display:flex;align-items:center;gap:10px;margin:0 0 4px}',
-	'.run-head h2{margin:0;font-size:20px}',
-	'.run-ver{font-size:12px;color:var(--muted-color,#8a93a6);border:1px solid var(--border-color-high,#dfe3ec);border-radius:99px;padding:2px 10px;background:var(--container-bg-color,#fff);font-family:ui-monospace,Menlo,Consolas,monospace}',
-	'.run-gh{width:26px;height:26px;display:inline-flex;border-radius:6px;background-color:#8a93a6;transition:background-color .15s,opacity .15s;opacity:.75}',
+	'.run-page h2{display:block}',
+	'.run-ver{font-size:12px;color:var(--muted-color,#8a93a6);border:1px solid var(--border-color-high,#dfe3ec);border-radius:99px;padding:2px 10px;margin-left:12px;vertical-align:middle;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:400}',
+	'.run-gh{width:24px;height:24px;display:inline-block;vertical-align:middle;margin-left:10px;background-color:#8a93a6;transition:background-color .15s,opacity .15s;opacity:.75}',
 	'.run-gh:hover{opacity:1;background-color:#2563eb}',
 	'.run-desc{color:var(--muted-color,#8a93a6);margin:0 0 16px}',
 	'.run-card{background:var(--container-bg-color,#fff);border:1px solid var(--border-color-low,#e5e9f0);border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:none}',
@@ -611,10 +610,14 @@ return view.extend({
 
 		this.applyStatus(status);
 
+		var verEl = E('span', { class: 'run-ver' }, self.appVersion ? ('v' + self.appVersion.replace(/-r0$/, '')) : '');
+		if (!self.appVersion)
+			verEl.style.display = 'none';
+
 		return E('div', { class: 'cbi-map run-page' }, [
-			E('div', { class: 'run-head' }, [
-				E('h2', [_('title')]),
-				E('span', { class: 'run-ver' }, self.appVersion ? ('v' + self.appVersion.replace(/-r0$/, '')) : ''),
+			E('h2', {}, [
+				_('title'),
+				verEl,
 				E('a', {
 					class: 'run-gh',
 					href: PROJECT_URL,
@@ -623,7 +626,7 @@ return view.extend({
 					title: _('gh_home')
 				})
 			]),
-			E('div', { class: 'run-desc' }, _('desc')),
+			E('div', { class: 'cbi-map-descr run-desc' }, _('desc')),
 
 			E('div', { class: 'run-card' }, [
 				E('div', { class: 'run-card-title' }, _('upload_title')),
