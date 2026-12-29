@@ -6,11 +6,30 @@ BASE_DIR="/tmp/luci-app-run"
 UPLOAD_DIR="$BASE_DIR/uploads"
 RUN_DIR="$BASE_DIR/runs"
 STATE_FILE="$BASE_DIR/state"
+SHIM_DIR="$BASE_DIR/shim"
 MAX_SIZE=$((256 * 1024 * 1024))
 
 umask 077
 
 mkdir -p "$UPLOAD_DIR" "$RUN_DIR"
+
+# Some firmwares ship BusyBox without the `tty` applet; installer scripts
+# probe it and log a confusing "tty: not found". Provide a silent stub that
+# answers "not a terminal" (exit 1, no output) only when the real applet is
+# missing. The stub dir is prepended to PATH for installer processes.
+ensure_tty_shim() {
+    command -v tty >/dev/null 2>&1 && return 0
+    mkdir -p "$SHIM_DIR"
+    if [ ! -x "$SHIM_DIR/tty" ]; then
+        cat > "$SHIM_DIR/tty" <<'EOS'
+#!/bin/sh
+# fallback for installer scripts running without a terminal
+exit 1
+EOS
+        chmod 755 "$SHIM_DIR/tty" 2>/dev/null
+    fi
+    return 0
+}
 
 reply() {
     printf '%s\n' "$1"
@@ -77,11 +96,11 @@ write_state() {
     local started="$4"
     local type="$5"
     {
-        printf 'PID=%s\n' "$pid"
-        printf 'FILE=%s\n' "$file"
-        printf 'LOG=%s\n' "$log"
-        printf 'STARTED=%s\n' "$started"
-        printf 'TYPE=%s\n' "$type"
+        printf 'PID="%s"\n' "$pid"
+        printf 'FILE="%s"\n' "$file"
+        printf 'LOG="%s"\n' "$log"
+        printf 'STARTED="%s"\n' "$started"
+        printf 'TYPE="%s"\n' "$type"
     } > "$STATE_FILE"
 }
 
@@ -276,7 +295,8 @@ download_run() {
     log="$dir/output.log"
     
     mkdir -p "$dir" || { json_error "Unable to create download directory"; return; }
-    
+    ensure_tty_shim
+
     now="$(date '+%Y-%m-%d %H:%M:%S')"
     
     (
@@ -304,7 +324,7 @@ download_run() {
         
         chmod 700 "$file" 2>/dev/null || true
         
-        "$file"
+        PATH="$SHIM_DIR:$PATH" "$file"
         rc=$?
         printf '\nluci-app-run: exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
         exit "$rc"
@@ -349,6 +369,7 @@ run_installer() {
     work="$RUN_DIR/$id"
     log="$work/output.log"
     mkdir -p "$work" || { json_error "Unable to create run directory"; return; }
+    ensure_tty_shim
     
     case "$name" in
         *.ipk)
@@ -360,7 +381,7 @@ run_installer() {
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"
                 printf 'luci-app-run: installing ipk package %s\n\n' "$file"
-                opkg install "$file"
+                PATH="$SHIM_DIR:$PATH" opkg install "$file"
                 rc=$?
                 printf '\nluci-app-run: opkg exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
@@ -383,7 +404,7 @@ run_installer() {
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"
                 printf 'luci-app-run: installing apk package %s\n\n' "$file"
-                apk add --allow-untrusted "$file"
+                PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted "$file"
                 rc=$?
                 printf '\nluci-app-run: apk exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
@@ -401,7 +422,7 @@ run_installer() {
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"
                 printf 'luci-app-run: executing %s %s\n\n' "$file" "$args"
-                "$file" $args
+                PATH="$SHIM_DIR:$PATH" "$file" $args
                 rc=$?
                 printf '\nluci-app-run: exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
@@ -485,10 +506,12 @@ cleanup() {
     
     # Keep state file but clear PID and FILE, preserve LOG path
     if [ -n "$LOG" ]; then
-        echo "PID=" > "$STATE_FILE"
-        echo "FILE=" >> "$STATE_FILE"
-        echo "LOG=$LOG" >> "$STATE_FILE"
-        echo "STARTED=" >> "$STATE_FILE"
+        {
+            printf 'PID=""\n'
+            printf 'FILE=""\n'
+            printf 'LOG="%s"\n' "$LOG"
+            printf 'STARTED=""\n'
+        } > "$STATE_FILE"
     else
         > "$STATE_FILE"
     fi
