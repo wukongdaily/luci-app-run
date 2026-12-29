@@ -4,7 +4,7 @@ name: Build ipk+apk Fast (no SDK)
 # 全程 <1 分钟(对比 SDK 的 4-7 分钟),产物与 SDK 构建等价:
 #   - ipk:tar.gz 容器 + ustar 头(已在 openwrt 24.10 rootfs 实测安装/卸载)
 #   - apk:alpine:edge 容器 apk mkpkg(已实测安装/升级/零 xattr 告警)
-# 仅手动触发;正式发布仍走 build-release.yml(SDK 矩阵)。
+# 仅手动触发;产物会发布到 v+日期 的 release(与 SDK 矩阵同 tag 时自动合并进同一 release)。
 
 on:
   workflow_dispatch:
@@ -21,6 +21,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -68,3 +70,40 @@ jobs:
           path: |
             dist/*.ipk
             dist/*.apk
+
+      - name: Compute tag
+        id: tag
+        shell: sh
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "tag=v${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$(date -u +%Y.%m.%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: luci-app-run ${{ steps.tag.outputs.tag }}
+          files: |
+            dist/*.ipk
+            dist/*.apk
+          body: |
+            <p align="left">
+             <img src="https://img.shields.io/github/downloads/wukongdaily/luci-app-run/${{ steps.tag.outputs.tag }}/total?style=for-the-badge&label=%E7%B4%AF%E8%AE%A1%E4%B8%8B%E8%BD%BD&labelColor=blue&color=black"/>
+             <a href="https://wkdaily.cpolar.cn/archives/1">
+               <img src="https://img.shields.io/badge/可套用国内加速站下载-FC7C0D?logo=github&logoColor=fff&labelColor=000&style=for-the-badge"/>
+             </a>
+            </p>
+
+            本 release 由手搓链路(apk mkpkg / 纯 shell)构建,与 SDK 产物等价,已实测安装/升级/卸载。
+
+            文件说明(不分架构):
+            - opkg 包管理器(OpenWrt 24.10 及以下,含 KWRT / BleachWrt / QWRT 等魔改 opkg 固件):安装 `*.ipk`
+            - apk 包管理器(OpenWrt 25 系列):安装 `*.apk`
+
+            由于可能存在浏览器缓存,建议使用无痕模式访问 LuCI 页面。
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
