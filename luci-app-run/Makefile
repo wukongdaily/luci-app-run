@@ -1,8 +1,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-run
-PKG_VERSION:=1.0.0
-PKG_RELEASE:=9
+# 日期制版本号：构建即发布，用户凭日期即可判断新旧
+PKG_VERSION:=$(shell date -u +%Y.%m.%d)
+PKG_RELEASE:=0
 
 LUCI_TITLE:=LuCI support for running installers and packages
 LUCI_DESCRIPTION:=Upload and execute .run, .sh, .ipk and .apk files from LuCI.
@@ -18,7 +19,7 @@ endef
 
 define Package/luci-app-run/postinst
 #!/bin/sh
-echo "$(PKG_VERSION)-$(PKG_RELEASE)" > /tmp/luci-app-run.version
+echo "$(PKG_VERSION)" > /tmp/luci-app-run.version
 /etc/init.d/rpcd restart >/dev/null 2>&1 || true
 exit 0
 endef
