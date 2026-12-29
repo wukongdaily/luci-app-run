@@ -112,17 +112,30 @@ extract_def() {
 expand_vars() {
 	sed "s|\$(PKG_VERSION)|$VERSION|g; s|\$(PKG_RELEASE)|$REL|g; s|\$(PKG_NAME)|$NAME|g"
 }
+# 写脚本文件;内容无 shebang 时自动补(否则 apk execve 报 Exec format error)
+emit_script() {
+	[ -n "$2" ] || return 0
+	case "$2" in
+		'#!'*) printf '%s\n' "$2" > "$1" ;;
+		*) printf '#!/bin/sh\n%s\n' "$2" > "$1" ;;
+	esac
+}
 inst="$(extract_def postinst | expand_vars)"
 if [ -n "$inst" ]; then
-	printf '%s\n' "$inst" > "$SCRIPTS/post-install"
-	{ echo 'export PKG_UPGRADE=1'; printf '%s\n' "$inst"; } > "$SCRIPTS/post-upgrade"
+	emit_script "$SCRIPTS/post-install" "$inst"
+	# post-upgrade: shebang 必须保持第一行,PKG_UPGRADE 插在它之后
+	awk 'NR==1{print; print "export PKG_UPGRADE=1"; next} {print}' "$SCRIPTS/post-install" > "$SCRIPTS/post-upgrade"
 fi
-pre="$(extract_def preinst  | expand_vars)"
-if [ -n "$pre" ]; then printf '%s\n' "$pre" > "$SCRIPTS/pre-install"; fi
-prm="$(extract_def prerm    | expand_vars)"; [ -n "$prm" ] && printf '%s\n' "$prm" > "$SCRIPTS/pre-deinstall"
-ptrm="$(extract_def postrm  | expand_vars)"
-if [ -n "$ptrm" ]; then printf '%s\n' "$ptrm" > "$SCRIPTS/post-deinstall"; fi
+emit_script "$SCRIPTS/pre-install"     "$(extract_def preinst | expand_vars)"
+emit_script "$SCRIPTS/pre-deinstall"   "$(extract_def prerm   | expand_vars)"
+emit_script "$SCRIPTS/post-deinstall"  "$(extract_def postrm  | expand_vars)"
 chmod 644 "$SCRIPTS"/* 2>/dev/null || true
+
+# 防御性自检:所有维护脚本首行必须是 shebang
+for scf in "$SCRIPTS"/*; do
+	[ -f "$scf" ] || continue
+	head -n 1 "$scf" | grep -q '^#!' || { echo "ERROR: $scf 缺少 shebang"; exit 1; }
+done
 
 # ---------- tar 剥离扩展属性后,选择原生或 docker 打包 ----------
 if command -v xattr >/dev/null 2>&1; then
