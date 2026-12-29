@@ -1,0 +1,110 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: opkg-24
+            ver: 24.10.8
+            sdk: openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+            fmt: ipk
+          - id: apk-25
+            ver: 25.12.7
+            sdk: openwrt-sdk-25.12.7-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+            fmt: apk
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install deps
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
+            python3 rsync file zstd
+
+      - name: Download OpenWrt SDK
+        run: |
+          URL="https://downloads.openwrt.org/releases/${{ matrix.ver }}/targets/x86/64/${{ matrix.sdk }}"
+          echo "Downloading: $URL"
+          wget -q --show-progress "$URL" -O sdk.tar.zst
+          tar --zstd -xf sdk.tar.zst
+          mv openwrt-sdk-* sdk
+
+      - name: Setup feeds
+        run: |
+          cd sdk
+          ./scripts/feeds update -a
+          ./scripts/feeds install luci
+
+      - name: Copy package
+        run: cp -r luci-app-run sdk/package/
+
+      - name: Build package
+        run: |
+          cd sdk
+          make defconfig
+          make package/luci-app-run/compile V=s -j$(nproc)
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          PKG_RELEASE=$(grep '^PKG_RELEASE:=' luci-app-run/Makefile | cut -d'=' -f2)
+          echo "PKG_RELEASE: $PKG_RELEASE"
+          find sdk/bin -type f -name "luci-app-run*.${{ matrix.fmt }}" | while read f; do
+            base=$(basename "$f" .${{ matrix.fmt }})
+            cp -v "$f" "dist/${base}-r${PKG_RELEASE}.${{ matrix.fmt }}"
+          done
+          ls -lh dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: pkg-${{ matrix.id }}
+          path: dist/
+
+  release:
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: dist-all
+
+      - name: Flatten artifacts
+        run: |
+          mkdir -p release
+          find dist-all -type f \( -name "*.ipk" -o -name "*.apk" \) -exec cp -v {} release/ \;
+          ls -lh release/
+
+      - name: Create tag
+        id: tag
+        run: echo "tag=v$(date -u +%Y.%m.%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: luci-app-run ${{ steps.tag.outputs.tag }}
+          files: release/*
+          body: |
+            文件说明（不分架构，一个 release 全搞定）：
+            - opkg 包管理器（OpenWrt 24.10 及以下，含 KWRT / BleachWrt / QWRT 等魔改 opkg 固件）：安装 `*.ipk`
+            - apk 包管理器（OpenWrt 25 系列）：安装 `*.apk`
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
