@@ -163,6 +163,11 @@ var CSS = [
 	'.run-log-clear{border:1px solid var(--border-color-high,#dfe3ec);background:transparent;border-radius:6px;padding:3px 12px;font-size:12px;cursor:pointer;color:var(--muted-color,#8a93a6);text-transform:none}',
 	'.run-log-clear:hover{color:#2563eb;border-color:#2563eb}',
 	'.run-log{background:#16181d;color:#d5dae2;border-radius:8px;padding:14px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;height:360px;min-height:200px;overflow-y:auto;overflow-wrap:break-word;white-space:pre-wrap}',
+	'.run-log div{min-height:1.45em}',
+	'.run-log .tl-err{color:#ff7b72}',
+	'.run-log .tl-warn{color:#e3b341}',
+	'.run-log .tl-ok{color:#6bd18a}',
+	'.run-log .tl-dim{color:#7f8794}',
 	'.run-log .log-empty{color:#7f8794}'
 ].join('\n');
 
@@ -235,6 +240,138 @@ function fileExt(name) {
 	return m ? m[0].toLowerCase() : null;
 }
 
+/* ================= ANSI colored log engine ================= */
+
+var ANSI16 = ['#6b7280', '#ff7b72', '#6bd18a', '#e3b341', '#7aa2f7', '#c792ea',
+	'#56b6c2', '#b8c0cc', '#9aa2b1', '#ffa19a', '#8be0a4', '#f0c674',
+	'#97bdf8', '#d9a8f0', '#7fd4de', '#e6e6e6'];
+
+function xterm256(n) {
+	if (n < 16)
+		return ANSI16[n];
+	if (n >= 232) {
+		var g = 8 + (n - 232) * 10;
+		return 'rgb(%d,%d,%d)'.format(g, g, g);
+	}
+	var i = n - 16;
+	var r = Math.floor(i / 36), gc = Math.floor((i % 36) / 6), b = i % 6;
+	function lv(v) { return v === 0 ? 0 : 55 + v * 40; }
+	return 'rgb(%d,%d,%d)'.format(lv(r), lv(gc), lv(b));
+}
+
+function applySgr(style, codes) {
+	var i = 0;
+	if (!codes.length)
+		codes = [0];
+
+	while (i < codes.length) {
+		var c = codes[i];
+		if (c === 0) {
+			style.fg = null; style.bg = null; style.bold = false;
+		} else if (c === 1) {
+			style.bold = true;
+		} else if (c === 22) {
+			style.bold = false;
+		} else if (c === 39) {
+			style.fg = null;
+		} else if (c === 49) {
+			style.bg = null;
+		} else if (c >= 30 && c <= 37) {
+			style.fg = ANSI16[c - 30];
+		} else if (c >= 90 && c <= 97) {
+			style.fg = ANSI16[c - 90 + 8];
+		} else if (c >= 40 && c <= 47) {
+			style.bg = ANSI16[c - 40];
+		} else if (c >= 100 && c <= 107) {
+			style.bg = ANSI16[c - 100 + 8];
+		} else if (c === 38 || c === 48) {
+			if (codes[i + 1] === 5 && i + 2 < codes.length) {
+				var col8 = xterm256(codes[i + 2]);
+				if (c === 38) style.fg = col8; else style.bg = col8;
+				i += 2;
+			} else if (codes[i + 1] === 2 && i + 4 < codes.length) {
+				var colT = 'rgb(%d,%d,%d)'.format(codes[i + 2], codes[i + 3], codes[i + 4]);
+				if (c === 38) style.fg = colT; else style.bg = colT;
+				i += 4;
+			}
+		}
+		i++;
+	}
+}
+
+/* Parse one physical line honoring ANSI; returns {parts, style, hadAnsi} */
+function parseAnsiLine(line, startStyle) {
+	var style = { fg: startStyle.fg, bg: startStyle.bg, bold: startStyle.bold };
+	var parts = [];
+	var cur = '';
+	var hadAnsi = false;
+
+	function pushCur() {
+		if (cur) {
+			parts.push({ t: cur, s: { fg: style.fg, bg: style.bg, bold: style.bold } });
+			cur = '';
+		}
+	}
+
+	for (var i = 0; i < line.length; i++) {
+		var c = line.charAt(i);
+
+		if (c === '\x1b' && line.charAt(i + 1) === '[') {
+			var m = line.substring(i).match(/^\x1b\[([0-9;?]*)([A-Za-z])/);
+			if (m) {
+				hadAnsi = true;
+				pushCur();
+				var cmd = m[2];
+				if (cmd === 'm') {
+					var codes = m[1] === '' ? [0] : m[1].replace(/[^0-9;]/g, '').split(';').filter(function (x) { return x !== ''; }).map(Number);
+					applySgr(style, codes);
+				} else if (cmd === 'K') {
+					var p = m[1] === '' ? 0 : parseInt(m[1], 10);
+					/* erase line (0=right,1=left,2=all): simplest faithful-enough
+					 * behaviour for linear replay is to drop the current content */
+					if (p !== 1) { parts = []; cur = ''; }
+				}
+				i += m[0].length - 1;
+				continue;
+			}
+		}
+
+		if (c === '\x1b' && (line.charAt(i + 1) === ']' || line.charAt(i + 1) === 'P')) {
+			/* OSC / DCS sequences: skip until BEL or ST */
+			var j = i + 2;
+			while (j < line.length) {
+				if (line.charAt(j) === '\x07') { i = j; break; }
+				if (line.charAt(j) === '\x1b' && line.charAt(j + 1) === '\\') { i = j + 1; break; }
+				j++;
+			}
+			if (j >= line.length) i = line.length;
+			continue;
+		}
+
+		cur += c;
+	}
+
+	pushCur();
+	return { parts: parts, style: style, hadAnsi: hadAnsi };
+}
+
+/* keyword heuristics for plain (colorless) installer output */
+var RE_ERR = /(error|fatal|fail(ed|ure)?s?\b|cannot|no such|not found|denied|unable to|conflict|corrupt|invalid|broken|错误|失败|无法|不存在|冲突|拒绝)/i;
+var RE_WARN = /(warning|warn\b|deprecated|跳过|警告|注意)/i;
+var RE_OK = /(\bok\b|okay|success\w*|\bdone\b|completed|finished|installed|configured|verified|\[ok\]|完成|成功|✅)/i;
+
+function classifyPlainLine(line) {
+	if (RE_ERR.test(line))
+		return 'tl-err';
+	if (RE_WARN.test(line))
+		return 'tl-warn';
+	if (line.indexOf('luci-app-run:') !== -1)
+		return 'tl-dim';
+	if (RE_OK.test(line))
+		return 'tl-ok';
+	return '';
+}
+
 function showTipModal(message) {
 	ui.showModal(_('tip_title'), [
 		E('p', { style: 'margin:4px 0 18px;line-height:1.75;white-space:pre-line' }, [message]),
@@ -265,8 +402,9 @@ return view.extend({
 	logTimer: null,
 
 	/* log rendering state */
-	logPending: '',
-	logNode: null,
+	logLineBuf: '',
+	logStyle: { fg: null, bg: null, bold: false },
+	logTailEl: null,
 	logLines: 0,
 
 	/* ui element refs (set in render) */
@@ -864,8 +1002,9 @@ return view.extend({
 	clearLogView: function (log) {
 		log.textContent = '';
 		log.appendChild(E('span', { class: 'log-empty' }, _('log_empty')));
-		this.logPending = '';
-		this.logNode = null;
+		this.logLineBuf = '';
+		this.logStyle = { fg: null, bg: null, bold: false };
+		this.logTailEl = null;
 		this.logLines = 0;
 	},
 
@@ -873,56 +1012,89 @@ return view.extend({
 		return log.scrollHeight - log.scrollTop - log.clientHeight < 40;
 	},
 
-	appendLogData: function (log, logCount, follow, raw) {
-		var out = '';
-		var buf = this.logPending;
+	/* build one rendered <div> for a physical line; ANSI styles inline,
+	 * plain lines fall back to keyword coloring. Returns {div, style} so the
+	 * SGR state can persist across lines like a real terminal. */
+	buildLineEl: function (line) {
+		var res = parseAnsiLine(line, this.logStyle);
+		var div = E('div', {});
 
-		for (var i = 0; i < raw.length; i++) {
-			var c = raw.charAt(i);
-			if (c === '\n') {
-				out += buf + '\n';
-				buf = '';
-			} else if (c === '\r') {
-				buf = '';
+		if (!res.hadAnsi) {
+			var cls = classifyPlainLine(line);
+			if (cls)
+				div.className = cls;
+		}
+
+		for (var i = 0; i < res.parts.length; i++) {
+			var p = res.parts[i];
+			if (p.s.fg || p.s.bg || p.s.bold) {
+				var st = '';
+				if (p.s.fg)
+					st += 'color:' + p.s.fg + ';';
+				if (p.s.bg)
+					st += 'background:' + p.s.bg + ';border-radius:2px;';
+				if (p.s.bold)
+					st += 'font-weight:600;';
+				div.appendChild(E('span', { style: st }, [p.t]));
 			} else {
-				buf += c;
+				div.appendChild(document.createTextNode(p.t));
 			}
 		}
-		this.logPending = buf;
+		return { div: div, style: res.style };
+	},
 
-		if (!out)
-			return;
+	appendLogData: function (log, logCount, follow, raw) {
+		var stick = this.isLogAtBottom(log);
+		var buf = this.logLineBuf;
+		var i = 0;
 
 		if (log.firstChild && log.firstChild.classList &&
 				log.firstChild.classList.contains('log-empty'))
 			log.textContent = '';
 
-		var stick = this.isLogAtBottom(log);
+		while (i < raw.length) {
+			var nl = raw.indexOf('\n', i);
+			var seg;
 
-		if (!this.logNode) {
-			this.logNode = document.createTextNode(out);
-			log.appendChild(this.logNode);
-		} else {
-			this.logNode.textContent += out;
-		}
-
-		while (this.logNode) {
-			var full = this.logNode.textContent;
-			var idx = full.indexOf('\n');
-			if (idx === -1)
+			if (nl === -1) {
+				buf += raw.substring(i);
 				break;
-
-			this.logNode.textContent = full.substring(0, idx + 1);
-			this.logLines++;
-
-			var rest = full.substring(idx + 1);
-			if (rest.length === 0) {
-				this.logNode = null;
-			} else {
-				this.logNode = document.createTextNode(rest);
-				log.appendChild(this.logNode);
 			}
+
+			seg = raw.substring(i, nl);
+			i = nl + 1;
+
+			/* terminal \r semantics: the last write on this line wins */
+			if (seg.indexOf('\r') !== -1)
+				seg = seg.substring(seg.lastIndexOf('\r') + 1);
+
+			buf += seg;
+
+			var made = this.buildLineEl(buf);
+			log.appendChild(made.div);
+			this.logStyle = made.style;
+			this.logLines++;
+			buf = '';
 		}
+		this.logLineBuf = buf;
+
+		/* live tail: re-render only the (short) unfinished last line */
+		if (!this.logTailEl)
+			this.logTailEl = E('div', {});
+
+		var t = buf;
+		if (t.indexOf('\r') !== -1)
+			t = t.substring(t.lastIndexOf('\r') + 1);
+
+		this.logTailEl.innerHTML = '';
+		this.logTailEl.className = '';
+		if (t.length) {
+			var view = this.buildLineEl(t);
+			this.logTailEl.className = view.div.className;
+			while (view.div.firstChild)
+				this.logTailEl.appendChild(view.div.firstChild);
+		}
+		log.appendChild(this.logTailEl);
 
 		logCount.textContent = _('log_lines', this.logLines);
 
