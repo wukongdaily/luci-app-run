@@ -268,10 +268,19 @@ function applySgr(style, codes) {
 		var c = codes[i];
 		if (c === 0) {
 			style.fg = null; style.bg = null; style.bold = false;
+			style.ul = false; style.rev = false;
 		} else if (c === 1) {
 			style.bold = true;
+		} else if (c === 4) {
+			style.ul = true;
+		} else if (c === 7) {
+			style.rev = true;
 		} else if (c === 22) {
 			style.bold = false;
+		} else if (c === 24) {
+			style.ul = false;
+		} else if (c === 27) {
+			style.rev = false;
 		} else if (c === 39) {
 			style.fg = null;
 		} else if (c === 49) {
@@ -301,14 +310,16 @@ function applySgr(style, codes) {
 
 /* Parse one physical line honoring ANSI; returns {parts, style, hadAnsi} */
 function parseAnsiLine(line, startStyle) {
-	var style = { fg: startStyle.fg, bg: startStyle.bg, bold: startStyle.bold };
+	var style = { fg: startStyle.fg, bg: startStyle.bg, bold: startStyle.bold,
+		ul: startStyle.ul, rev: startStyle.rev };
 	var parts = [];
 	var cur = '';
 	var hadAnsi = false;
 
 	function pushCur() {
 		if (cur) {
-			parts.push({ t: cur, s: { fg: style.fg, bg: style.bg, bold: style.bold } });
+			parts.push({ t: cur, s: { fg: style.fg, bg: style.bg, bold: style.bold,
+				ul: style.ul, rev: style.rev } });
 			cur = '';
 		}
 	}
@@ -403,7 +414,7 @@ return view.extend({
 
 	/* log rendering state */
 	logLineBuf: '',
-	logStyle: { fg: null, bg: null, bold: false },
+	logStyle: { fg: null, bg: null, bold: false, ul: false, rev: false },
 	logTailEl: null,
 	logLines: 0,
 
@@ -1003,7 +1014,7 @@ return view.extend({
 		log.textContent = '';
 		log.appendChild(E('span', { class: 'log-empty' }, _('log_empty')));
 		this.logLineBuf = '';
-		this.logStyle = { fg: null, bg: null, bold: false };
+		this.logStyle = { fg: null, bg: null, bold: false, ul: false, rev: false };
 		this.logTailEl = null;
 		this.logLines = 0;
 	},
@@ -1027,14 +1038,22 @@ return view.extend({
 
 		for (var i = 0; i < res.parts.length; i++) {
 			var p = res.parts[i];
-			if (p.s.fg || p.s.bg || p.s.bold) {
+			if (p.s.fg || p.s.bg || p.s.bold || p.s.ul || p.s.rev) {
+				var fg = p.s.fg, bg = p.s.bg;
+				if (p.s.rev) {
+					var swap = fg;
+					fg = (bg !== null && bg !== undefined) ? bg : '#16181d';
+					bg = (swap !== null && swap !== undefined) ? swap : '#d5dae2';
+				}
 				var st = '';
-				if (p.s.fg)
-					st += 'color:' + p.s.fg + ';';
-				if (p.s.bg)
-					st += 'background:' + p.s.bg + ';border-radius:2px;';
+				if (fg)
+					st += 'color:' + fg + ';';
+				if (bg)
+					st += 'background:' + bg + ';border-radius:2px;';
 				if (p.s.bold)
 					st += 'font-weight:600;';
+				if (p.s.ul)
+					st += 'text-decoration:underline;';
 				div.appendChild(E('span', { style: st }, [p.t]));
 			} else {
 				div.appendChild(document.createTextNode(p.t));
