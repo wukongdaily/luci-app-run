@@ -39,7 +39,7 @@ wget -O toggle.sh https://cafe.cpolar.cn/wkdaily/cool/raw/branch/master/apk-untr
 
 
 ### 程序截图
-<img width="3804" height="1592" alt="image" src="https://github.com/user-attachments/assets/b3ec81f1-1bfa-4db3-bc74-43965f238cfb" />
+<img width="1670" height="842" alt="Run安装器界面截图" src="screencap/screencap.jpg" />
 
 
 ## ❤️赞助作者 ⬇️⬇️
