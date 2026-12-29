@@ -520,8 +520,20 @@ cleanup() {
 }
 
 version() {
-    local ver="unknown"
-    [ -f "/tmp/luci-app-run.version" ] && ver="$(cat /tmp/luci-app-run.version)"
+    local ver=""
+    # 优先向包管理器查询:ImageBuilder 集成、重启后 /tmp 丢失等场景均可靠
+    if command -v apk >/dev/null 2>&1; then
+        ver="$(awk -v p="luci-app-run" '
+            /^P:/ { cur = (substr($0, 3) == p) }
+            cur && /^V:/ { print substr($0, 3); exit }
+        ' /lib/apk/db/installed 2>/dev/null)"
+        [ -n "$ver" ] || ver="$(apk info -e luci-app-run 2>/dev/null | sed 's/^luci-app-run-//;s/^luci-app-run$//')"
+    fi
+    if [ -z "$ver" ] && command -v opkg >/dev/null 2>&1; then
+        ver="$(opkg list-installed 2>/dev/null | awk '$1=="luci-app-run"{print $3; exit}')"
+    fi
+    [ -n "$ver" ] || { [ -f "/tmp/luci-app-run.version" ] && ver="$(cat /tmp/luci-app-run.version)"; }
+    [ -n "$ver" ] || ver="unknown"
     json_init
     json_add_int code 0
     json_add_string version "$ver"
