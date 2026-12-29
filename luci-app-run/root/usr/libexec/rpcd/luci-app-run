@@ -371,6 +371,14 @@ run_installer() {
                 json_error "ERR_NO_APK"
                 return
             fi
+            # Android apps share the .apk suffix: reject ZIP containers (PK..)
+            magic="$(head -c 4 "$file" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')"
+            case "$magic" in
+                504b*)
+                    json_error "ERR_ANDROID_APK"
+                    return
+                    ;;
+            esac
             (
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"

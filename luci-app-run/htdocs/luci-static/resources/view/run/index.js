@@ -82,6 +82,11 @@ function getDefaultText(key) {
 		'no_extension': '无扩展名',
 		'err_short_ipk': '这个 .ipk 包不适用于当前系统',
 		'err_short_apk': '这个 .apk 包不适用于当前系统',
+		'checking_apk': '正在识别安装包类型…',
+		'err_android_apk': '这个 .apk 是给安卓手机/平板安装的应用，不是路由器的安装包。\n\n安卓和 OpenWrt 25 都用 .apk 后缀，但内容完全不同。请确认这个文件是从软件作者的路由器版本页面下载的 OpenWrt .apk 包（通常形如 软件名-版本号.apk）。',
+		'err_android_short': '这是安卓手机的 .apk，不是路由器安装包',
+		'err_unknown_apk': '这个 .apk 文件的开头不是路由器安装包的标准格式，可能下错文件或改过错的文件。\n\nOpenWrt 25 的 .apk 包需要由软件作者针对路由器系统提供，请重新获取后再试。',
+		'err_unknown_apk_short': '这个 .apk 文件看起来不是路由器安装包',
 		'upload_idle_cancelled': '已取消执行。文件已上传，可点「立即执行」重试。',
 		'busy_wait': '当前有任务正在执行，请等待完成后再选择新文件。',
 		'prepare_upload': '准备上传：%s (%s)',
@@ -117,7 +122,7 @@ function getDefaultText(key) {
 var PROJECT_URL = 'https://github.com/wukongdaily/luci-app-run';
 
 var CSS = [
-	'.run-page{max-width:960px}',
+	'.run-page{width:100%}',
 	'.run-head{display:flex;align-items:center;gap:10px;margin:0 0 4px}',
 	'.run-head h2{margin:0;font-size:20px}',
 	'.run-ver{font-size:12px;color:var(--muted-color,#8a93a6);border:1px solid var(--border-color-high,#dfe3ec);border-radius:99px;padding:2px 10px;background:var(--container-bg-color,#fff);font-family:ui-monospace,Menlo,Consolas,monospace}',
@@ -575,6 +580,59 @@ return view.extend({
 			return;
 		}
 
+		/* 3) .apk extension is shared with Android apps: probe the file header
+		 *    before spending upload bandwidth on a phone package */
+		if (ext === '.apk') {
+			els.stText.textContent = _('checking_apk');
+			return this.probeApkHeader(file).then(function (kind) {
+				if (kind === 'android') {
+					els.stDot.className = 'run-dot error';
+					els.stText.textContent = _('err_android_short');
+					showTipModal(_('err_android_apk'));
+					return;
+				}
+				if (kind === 'unknown') {
+					els.stDot.className = 'run-dot error';
+					els.stText.textContent = _('err_unknown_apk_short');
+					showTipModal(_('err_unknown_apk'));
+					return;
+				}
+				return self.beginUpload(file, ext);
+			});
+		}
+
+		return this.beginUpload(file, ext);
+	},
+
+	/* OpenWrt apk: "ADBd" (adb v3 container) or gzip stream (legacy v2).
+	 * Android apk: ZIP ("PK\x03\x04"). Read first 8 bytes locally. */
+	probeApkHeader: function (file) {
+		return new Promise(function (resolve) {
+			var fr = new FileReader();
+			fr.onload = function () {
+				var b = new Uint8Array(fr.result);
+				if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4B && b[2] >= 3 && b[2] <= 8)
+					resolve('android');
+				else if (b.length >= 4 && b[0] === 0x41 && b[1] === 0x44 && b[2] === 0x42 && b[3] === 0x64)
+					resolve('adb');
+				else if (b.length >= 2 && b[0] === 0x1F && b[1] === 0x8B)
+					resolve('legacy');
+				else
+					resolve('unknown');
+			};
+			fr.onerror = function () { resolve('unknown'); };
+			try {
+				fr.readAsArrayBuffer(file.slice(0, 8));
+			} catch (e) {
+				resolve('unknown');
+			}
+		});
+	},
+
+	beginUpload: function (file, ext) {
+		var self = this;
+		var els = this.els;
+
 		this.resetUploadState();
 		this.currentFileType = ext;
 		this.currentFileName = file.name;
@@ -698,6 +756,10 @@ return view.extend({
 				} else if (res.error === 'ERR_NO_APK') {
 					self.active = false;
 					showTipModal(_('err_no_apk'));
+					return;
+				} else if (res.error === 'ERR_ANDROID_APK') {
+					self.active = false;
+					showTipModal(_('err_android_apk'));
 					return;
 				}
 				throw new Error(res.error);
