@@ -47,6 +47,7 @@
 		"download_note": "仅支持 .run 文件的下载地址，例如 https://example.com/firmware.run",
 		"downloading": "正在下载...",
 		"only_run": "这个链接看起来不是 .run 文件，请输入以 .run 结尾的下载地址。",
+		"done_marker": "—— 执行完成 ✅ ——",
 		"gh_home": "GitHub 项目主页"
 	},
 	"en": {
@@ -97,6 +98,7 @@
 		"download_note": "Only .run file URLs are supported, e.g. https://example.com/firmware.run",
 		"downloading": "Downloading...",
 		"only_run": "That link does not look like a .run file. Please enter a URL ending in .run.",
+		"done_marker": "—— Finished ✅ ——",
 		"gh_home": "GitHub project page"
 	}
 }

@@ -2,7 +2,6 @@
 'require view';
 'require rpc';
 'require ui';
-'require poll';
 
 var I18N = null;
 
@@ -109,6 +108,7 @@ function getDefaultText(key) {
 		'download_note': '仅支持 .run 文件的下载地址，例如 https://example.com/firmware.run',
 		'downloading': '正在下载...',
 		'only_run': '这个链接看起来不是 .run 文件，请输入以 .run 结尾的下载地址。',
+		'done_marker': '—— 执行完成 ✅ ——',
 		'gh_home': 'GitHub 项目主页'
 	};
 	return defaults[key] || null;
@@ -121,8 +121,8 @@ var CSS = [
 	'.run-head{display:flex;align-items:center;gap:10px;margin:0 0 4px}',
 	'.run-head h2{margin:0;font-size:20px}',
 	'.run-ver{font-size:12px;color:var(--muted-color,#8a93a6);border:1px solid var(--border-color-high,#dfe3ec);border-radius:99px;padding:2px 10px;background:var(--container-bg-color,#fff);font-family:ui-monospace,Menlo,Consolas,monospace}',
-	'.run-gh{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;opacity:.7;transition:opacity .15s,background .15s}',
-	'.run-gh:hover{opacity:1;background:rgba(138,147,166,.12)}',
+	'.run-gh{width:26px;height:26px;display:inline-flex;border-radius:6px;background-color:#8a93a6;transition:background-color .15s,opacity .15s;opacity:.75}',
+	'.run-gh:hover{opacity:1;background-color:#2563eb}',
 	'.run-desc{color:var(--muted-color,#8a93a6);margin:0 0 16px}',
 	'.run-card{background:var(--container-bg-color,#fff);border:1px solid var(--border-color-low,#e5e9f0);border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:none}',
 	'.run-card-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted-color,#8a93a6);margin:0 0 12px}',
@@ -257,6 +257,7 @@ return view.extend({
 	appVersion: '',
 	capabilities: { opkg: 1, apk: 1 },
 	active: false,
+	logTimer: null,
 
 	/* log rendering state */
 	logPending: '',
@@ -278,7 +279,7 @@ return view.extend({
 		}).then(function (res) {
 			var ver = res[0], cap = res[1], status = res[2] || {};
 
-			if (ver && ver.version) {
+			if (ver && ver.version && ver.version !== 'unknown') {
 				self.appVersion = ver.version;
 				var stored = localStorage.getItem('luci-app-run-version');
 				localStorage.setItem('luci-app-run-version', self.appVersion);
@@ -309,7 +310,8 @@ return view.extend({
 			document.head.appendChild(E('style', { id: 'luci-app-run-style', type: 'text/css' }, [CSS]));
 			var ghRule = document.createElement('style');
 			ghRule.id = 'luci-app-run-gh-style';
-			ghRule.textContent = '.run-gh{background:no-repeat center/18px;background-image:' + GH_ICON_URI + '}';
+			ghRule.textContent = '.run-gh{-webkit-mask:no-repeat center/18px;mask:no-repeat center/18px;' +
+				'-webkit-mask-image:' + GH_ICON_URI + ';mask-image:' + GH_ICON_URI + '}';
 			document.head.appendChild(ghRule);
 		}
 
@@ -392,6 +394,7 @@ return view.extend({
 
 					self.resetUploadState();
 					self.active = false;
+					self.stopTimer();
 					self.prevRunning = false;
 					self.autoCleanType = null;
 
@@ -449,16 +452,15 @@ return view.extend({
 			follow: follow
 		};
 
-		poll.add(function () {
-			return self.refreshLog();
-		}, 1);
+		if (this.active)
+			this.startTimer();
 
 		this.applyStatus(status);
 
 		return E('div', { class: 'cbi-map run-page' }, [
 			E('div', { class: 'run-head' }, [
 				E('h2', [_('title')]),
-				E('span', { class: 'run-ver' }, self.appVersion ? ('v' + self.appVersion) : ''),
+				E('span', { class: 'run-ver' }, self.appVersion ? ('v' + self.appVersion.replace(/-r0$/, '')) : ''),
 				E('a', {
 					class: 'run-gh',
 					href: PROJECT_URL,
@@ -519,6 +521,22 @@ return view.extend({
 		this.currentFileType = null;
 		this.currentFileName = null;
 		this.logOffset = 0;
+	},
+
+	/* fast log streaming: L.Poll ticks at 5s granularity, so drive our own timer */
+	startTimer: function () {
+		var self = this;
+		if (this.logTimer)
+			return;
+		this.refreshLog();
+		this.logTimer = setInterval(function () { self.refreshLog(); }, 300);
+	},
+
+	stopTimer: function () {
+		if (this.logTimer) {
+			clearInterval(this.logTimer);
+			this.logTimer = null;
+		}
 	},
 
 	/* -------- file entry point: validate -> upload -> auto run -------- */
@@ -692,6 +710,7 @@ return view.extend({
 			if (self.currentFileType === '.sh' || self.currentFileType === '.run')
 				self.autoCleanType = self.currentFileType;
 			els.stText.textContent = _('started', res.pid);
+			self.startTimer();
 		}).catch(function (err) {
 			self.active = false;
 			self.showRetry();
@@ -718,6 +737,7 @@ return view.extend({
 			self.prevRunning = true;
 			els.stDot.className = 'run-dot running';
 			els.stText.textContent = _('started', res.pid);
+			self.startTimer();
 		}).catch(function (err) {
 			self.active = false;
 			els.stDot.className = 'run-dot error';
@@ -872,6 +892,9 @@ return view.extend({
 				/* installer just finished */
 				self.prevRunning = false;
 				self.active = false;
+				self.stopTimer();
+				self.appendLogData(els.log, els.logCount, els.follow,
+					'\n' + _('done_marker') + '\n');
 
 				if (self.autoCleanType) {
 					self.autoCleanType = null;

@@ -14,6 +14,7 @@ set -e
 
 cd "$(dirname "$0")/.."
 VERSION="${1:-$(date -u +%Y.%m.%d)}"
+PKG_REL="${2:-1}"
 PKG="luci-app-run"
 WORK="$PWD/.apk-build"
 STAGE="$WORK/stage"
@@ -22,7 +23,7 @@ OUT="$PWD/dist"
 
 IMAGE="${APK_IMAGE:-alpine:edge}"
 
-echo "==> 版本: $VERSION-r0"
+echo "==> 版本: $VERSION-r$PKG_REL"
 echo "==> 清理并组装目录树"
 mkdir -p "$STAGE" "$WORK/scripts" "$OUT"
 find "$STAGE" -mindepth 1 -delete 2>/dev/null || true
@@ -45,7 +46,7 @@ export root="\${IPKG_INSTROOT}"
 export pkgname="$PKG"
 add_group_and_user
 default_postinst
-echo "$VERSION" > /tmp/$PKG.version
+echo "$VERSION-r$PKG_REL" > /tmp/$PKG.version
 /etc/init.d/rpcd restart >/dev/null 2>&1 || true
 exit 0
 EOF
@@ -63,9 +64,9 @@ chmod 644 "$SCRIPTS"/*
 
 echo "==> 用 $IMAGE 的 apk mkpkg 打包"
 docker run --rm -v "$PWD:/build" "$IMAGE" apk mkpkg \
-	-o "/build/dist/$PKG-$VERSION-r0.apk" \
+	-o "/build/dist/$PKG-$VERSION-r$PKG_REL.apk" \
 	-I "name:$PKG" \
-	-I "version:$VERSION-r0" \
+	-I "version:$VERSION-r$PKG_REL" \
 	-I arch:noarch \
 	-I "origin:$PKG" \
 	-I "maintainer:wukongdaily <wukongdaily@gmail.com>" \
@@ -80,7 +81,7 @@ docker run --rm -v "$PWD:/build" "$IMAGE" apk mkpkg \
 	-F "/build/.apk-build/stage" ./etc ./lib ./usr ./www
 
 echo "==> 完成:"
-ls -la "$OUT/$PKG-$VERSION-r0.apk"
+ls -la "$OUT/$PKG-$VERSION-r$PKG_REL.apk"
 echo "==> 安装到路由器（OpenWrt 25.x，需已开启 untrusted 安装）:"
-echo "    scp $OUT/$PKG-$VERSION-r0.apk root@192.168.1.1:/tmp/"
-echo "    ssh root@192.168.1.1 apk add --allow-untrusted /tmp/$PKG-$VERSION-r0.apk"
+echo "    scp $OUT/$PKG-$VERSION-r$PKG_REL.apk root@192.168.1.1:/tmp/"
+echo "    ssh root@192.168.1.1 apk add --allow-untrusted /tmp/$PKG-$VERSION-r$PKG_REL.apk"
