@@ -456,7 +456,10 @@ read_log() {
     size="$(wc -c < "$LOG" 2>/dev/null)"
     [ "$offset" -le "$size" ] 2>/dev/null || offset=0
     start=$((offset + 1))
-    data="$(tail -c +"$start" "$LOG" 2>/dev/null)"
+    # $(...) swallows trailing newlines, which would glue the next poll's
+    # first line onto the previous one; append a sentinel and strip it back off
+    data="$(tail -c +"$start" "$LOG" 2>/dev/null; printf x)"
+    data="${data%x}"
     
     json_init
     json_add_int code 0
