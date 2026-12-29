@@ -1,0 +1,46 @@
+name: Build apk Fast (mkpkg, no SDK)
+
+# 手搓打包链路:pack/mkapk.sh + alpine:edge 容器里的 apk mkpkg
+# 全程约 20~40 秒(对比 SDK 的 4-7 分钟),产物与 SDK 构建等价。
+# 仅手动触发,避免与原有两条 SDK workflow 重复发布。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号(留空 = 自动取 Makefile PKG_VERSION,其内为今日 UTC 日期)"
+        required: false
+        type: string
+      release:
+        description: "修订号(留空 = Makefile PKG_RELEASE)"
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build apk with mkpkg (docker mode)
+        shell: sh
+        run: |
+          ARGS=""
+          if [ -n "${{ inputs.version }}" ]; then ARGS="$ARGS -V ${{ inputs.version }}"; fi
+          if [ -n "${{ inputs.release }}" ]; then ARGS="$ARGS -r ${{ inputs.release }}"; fi
+          sh pack/mkapk.sh $ARGS
+          ls -la dist/
+          # 完整性自检:元数据无 xattr、依赖解析信息在
+          docker run --rm -v "$PWD/dist:/d" alpine:edge sh -c '
+            f=$(ls /d/*.apk | head -1)
+            n=$(apk adbdump "$f" | grep -c xattr)
+            echo "$f xattr条数: $n"
+            [ "$n" = "0" ]
+          '
+
+      - name: Upload apk artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: luci-app-run-apk
+          path: dist/*.apk

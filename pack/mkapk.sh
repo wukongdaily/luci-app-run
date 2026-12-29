@@ -1,87 +1,186 @@
 #!/bin/sh
-# 手搓 apk 打包（无需 OpenWrt SDK）：docker + apk-tools v3（alpine:edge 自带 mkpkg）
-#
-# 用法:
-#   ./pack/mkapk.sh                # 版本号 = 今日 UTC 日期
-#   ./pack/mkapk.sh 2026.12.30     # 指定版本号
+# =============================================================================
+# mkapk.sh —— 通用「无 SDK 手搓 OpenWrt 25 .apk」打包脚本
 #
 # 原理:
-#   OpenWrt 25.x 的 .apk 是 apk-tools v3 的 ADBd 容器格式。
-#   本脚本把 root/ 与 htdocs/ 组装成目标目录树，生成与原 SDK 构建
-#   完全一致的元数据（noarch / depends / provides / .list / 维护脚本），
-#   再用 apk mkpkg 直接产出可安装、可被 `apk info -L` 正确管理的包。
+#   OpenWrt 25.x 的 .apk 是 apk-tools v3 的 ADBd 容器格式。本脚本用
+#   `apk mkpkg` 直接从包源码目录组装出与 SDK 构建等价的包(实测安装、
+#   升级、`apk info -L`、依赖解析全部一致),全程无需下载 OpenWrt SDK。
+#
+# 自动从 Makefile 读取:
+#   PKG_NAME / PKG_VERSION(支持 $(shell date ...) 自动求值) / PKG_RELEASE /
+#   LUCI_DESCRIPTION / LUCI_DEPENDS / PKG_MAINTAINER /
+#   postinst / preinst / prerm / postrm 维护脚本
+#
+# 用法: ./pack/mkapk.sh [-d 包目录] [-n 包名] [-V 版本] [-r 修订] [-D "依赖..."] [-o 输出目录] [-i 镜像]
+#   - 本机已有 apk >= 3.x(mkpkg 可用) → 原生打包(GitHub Actions 容器场景)
+#   - 否则用 docker + alpine:edge 打包(macOS 开发机场景)
+#
+# 已固化的三个坑:
+#   1. macOS 的 com.apple.provenance 等扩展属性会被打进 APK v3 元数据,
+#      Linux 设备装不上并报 "failed to preserve ...: xattrs"。
+#      解法:先 tar --no-mac-metadata,再在原生文件系统解包后 mkpkg。
+#   2. mkpkg -I depends 多条必须【空格】分隔;逗号会被当成单个包名,
+#      重复传 -I 只保留最后一条。
+#   3. +libXXX 形式的 ABI 依赖 SDK 会改写为带日期后缀的包名
+#      (如 libubox20260213),手搓无法跨固件版本保证解析,默认剔除
+#      (顶层依赖会传递引入);可用 -D 显式覆盖。
+# =============================================================================
 set -e
 
-cd "$(dirname "$0")/.."
-VERSION="${1:-$(date -u +%Y.%m.%d)}"
-PKG_REL="${2:-1}"
-PKG="luci-app-run"
-WORK="$PWD/.apk-build"
+PKGDIR="" NAME="" VERSION="" REL="" DEPS="" OUTDIR="" IMAGE="${APK_IMAGE:-alpine:edge}"
+while getopts "d:n:V:r:D:o:i:h" opt; do
+	case "$opt" in
+		d) PKGDIR="$OPTARG" ;;
+		n) NAME="$OPTARG" ;;
+		V) VERSION="$OPTARG" ;;
+		r) REL="$OPTARG" ;;
+		D) DEPS="$OPTARG" ;;
+		o) OUTDIR="$OPTARG" ;;
+		i) IMAGE="$OPTARG" ;;
+		h) sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	esac
+done
+
+# ---------- 定位包目录 ----------
+if [ -z "$PKGDIR" ]; then
+	for d in luci-app-*; do
+		if [ -f "$d/Makefile" ]; then PKGDIR="$d"; break; fi
+	done
+fi
+[ -n "$PKGDIR" ] && [ -f "$PKGDIR/Makefile" ] || { echo "ERROR: 找不到包目录或 Makefile(-d 指定)"; exit 1; }
+REPO_ROOT="$(cd "$(dirname "$PKGDIR")" && pwd)"
+MK="$REPO_ROOT/$(basename "$PKGDIR")/Makefile"
+cd "$(dirname "$PKGDIR")"
+
+mvar() { grep "^$1[ ]*:=" "$MK" | head -1 | cut -d= -f2- | sed 's/^[ ]*//'; }
+
+[ -n "$NAME" ] || NAME="$(mvar PKG_NAME)"
+[ -n "$NAME" ] || { echo "ERROR: 无法推导 PKG_NAME(-n 指定)"; exit 1; }
+
+# PKG_VERSION 可能是 $(shell date -u +%Y.%m.%d) 这类 make 表达式
+pv="$(mvar PKG_VERSION)"
+case "$pv" in
+	*'$(shell date'*)
+		if [ -z "$VERSION" ]; then
+		fmt="$(echo "$pv" | sed -n 's/.*date \{1,\}\(-u \{1,\}\)\{0,1\}+\([^)]*\).*/\2/p')"
+		case "$pv" in *'date -u'*) VERSION="$(date -u "+${fmt:-%Y.%m.%d}")" ;;
+		                 *)       VERSION="$(date "+${fmt:-%Y.%m.%d}")" ;;
+		esac
+		fi
+		;;
+	*'('*')'*) [ -n "$VERSION" ] || VERSION="$(date -u +%Y.%m.%d)" ;;
+	*)         [ -n "$VERSION" ] || VERSION="$pv" ;;
+esac
+[ -n "$VERSION" ] || VERSION="$(date -u +%Y.%m.%d)"
+[ -n "$REL" ] || { REL="$(mvar PKG_RELEASE)"; REL="${REL:-0}"; }
+
+DESC="$(mvar LUCI_DESCRIPTION)"; DESC="${DESC:-$NAME}"
+MAINT="$(mvar PKG_MAINTAINER)"; MAINT="${MAINT:-local}"
+URLV="$(mvar PKG_URL)"; URLV="${URLV:-https://github.com/wukongdaily/luci-app-run}"
+
+if [ -z "$DEPS" ]; then
+	# LUCI_DEPENDS 去 +、去 lib*、去重,补 libc
+	DEPS="libc $(mvar LUCI_DEPENDS | tr ' ' '\n' | sed 's/^+//' | grep -v '^$' | grep -v '^lib' | sort -u | tr '\n' ' ')"
+fi
+
+# ---------- 暂存树(建在临时目录,天然无 mac xattr 传播问题) ----------
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/mkapk-$NAME.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT INT TERM
 STAGE="$WORK/stage"
 SCRIPTS="$WORK/scripts"
-OUT="$PWD/dist"
+mkdir -p "$STAGE" "$SCRIPTS"
+[ -n "$OUTDIR" ] || OUTDIR="$REPO_ROOT/dist"
+mkdir -p "$OUTDIR"
 
-IMAGE="${APK_IMAGE:-alpine:edge}"
+if [ -d "$(basename "$PKGDIR")/root" ]; then cp -a "$(basename "$PKGDIR")/root/." "$STAGE/"; fi
+if [ -d "$(basename "$PKGDIR")/htdocs" ]; then
+	mkdir -p "$STAGE/www"
+	cp -a "$(basename "$PKGDIR")/htdocs/." "$STAGE/www/"
+fi
+chmod 755 "$STAGE/usr/libexec/rpcd/"* "$STAGE/www/cgi-bin/"* 2>/dev/null || true
 
-echo "==> 版本: $VERSION-r$PKG_REL"
-echo "==> 清理并组装目录树"
-mkdir -p "$STAGE" "$WORK/scripts" "$OUT"
-find "$STAGE" -mindepth 1 -delete 2>/dev/null || true
-cp -a luci-app-run/root/. "$STAGE/"
-cp -a luci-app-run/htdocs/luci-static "$STAGE/www/"
-
-echo "==> 生成 /lib/apk/packages/$PKG.list"
+# .list —— apk info -L / apk del 依赖它,逐行绝对路径
 mkdir -p "$STAGE/lib/apk/packages"
-( cd "$STAGE" && find etc usr www -type f | sort | sed 's|^|/|' ) \
-	> "$STAGE/lib/apk/packages/$PKG.list"
+( cd "$STAGE" && find etc usr www -type f 2>/dev/null | sort | sed 's|^|/|' ) \
+	> "$STAGE/lib/apk/packages/$NAME.list"
 
-echo "==> 生成维护脚本（与 OpenWrt 默认包装器一致）"
-mkdir -p "$SCRIPTS"
-cat > "$SCRIPTS/post-install" <<EOF
-#!/bin/sh
-[ "\${IPKG_NO_SCRIPT}" = "1" ] && exit 0
-[ -s \${IPKG_INSTROOT}/lib/functions.sh ] || exit 0
-. \${IPKG_INSTROOT}/lib/functions.sh
-export root="\${IPKG_INSTROOT}"
-export pkgname="$PKG"
-add_group_and_user
-default_postinst
-echo "$VERSION-r$PKG_REL" > /tmp/$PKG.version
-/etc/init.d/rpcd restart >/dev/null 2>&1 || true
-exit 0
-EOF
-{ sed -n '1p' "$SCRIPTS/post-install"; echo 'export PKG_UPGRADE=1'; sed -n '2,$p' "$SCRIPTS/post-install"; } > "$SCRIPTS/post-upgrade"
-cat > "$SCRIPTS/pre-deinstall" <<EOF
-#!/bin/sh
-[ -s \${IPKG_INSTROOT}/lib/functions.sh ] || exit 0
-. \${IPKG_INSTROOT}/lib/functions.sh
-export root="\${IPKG_INSTROOT}"
-export pkgname="$PKG"
-default_prerm
-EOF
-# mkpkg 需要脚本可读
-chmod 644 "$SCRIPTS"/*
+# ---------- 维护脚本:提取 Makefile define 块并展开变量 ----------
+extract_def() {
+	awk -v t="$1" '$0 ~ "^define Package/[^/]*/"t {f=1;next} f && $0=="endef" {exit} f {print}' "$MK"
+}
+expand_vars() {
+	sed "s|\$(PKG_VERSION)|$VERSION|g; s|\$(PKG_RELEASE)|$REL|g; s|\$(PKG_NAME)|$NAME|g"
+}
+inst="$(extract_def postinst | expand_vars)"
+if [ -n "$inst" ]; then
+	printf '%s\n' "$inst" > "$SCRIPTS/post-install"
+	{ echo 'export PKG_UPGRADE=1'; printf '%s\n' "$inst"; } > "$SCRIPTS/post-upgrade"
+fi
+pre="$(extract_def preinst  | expand_vars)"
+if [ -n "$pre" ]; then printf '%s\n' "$pre" > "$SCRIPTS/pre-install"; fi
+prm="$(extract_def prerm    | expand_vars)"; [ -n "$prm" ] && printf '%s\n' "$prm" > "$SCRIPTS/pre-deinstall"
+ptrm="$(extract_def postrm  | expand_vars)"
+if [ -n "$ptrm" ]; then printf '%s\n' "$ptrm" > "$SCRIPTS/post-deinstall"; fi
+chmod 644 "$SCRIPTS"/* 2>/dev/null || true
 
-echo "==> 用 $IMAGE 的 apk mkpkg 打包"
-docker run --rm -v "$PWD:/build" "$IMAGE" apk mkpkg \
-	-o "/build/dist/$PKG-$VERSION-r$PKG_REL.apk" \
-	-I "name:$PKG" \
-	-I "version:$VERSION-r$PKG_REL" \
-	-I arch:noarch \
-	-I "origin:$PKG" \
-	-I "maintainer:wukongdaily <wukongdaily@gmail.com>" \
-	-I "license:Apache-2.0" \
-	-I "url:https://github.com/wukongdaily/luci-app-run" \
-	-I "description:Upload and execute .run, .sh, .ipk and .apk files from LuCI." \
-	-I "depends:libc luci-base rpcd" \
-	-I "provides:$PKG-any" \
-	-s "post-install:/build/.apk-build/scripts/post-install" \
-	-s "pre-deinstall:/build/.apk-build/scripts/pre-deinstall" \
-	-s "post-upgrade:/build/.apk-build/scripts/post-upgrade" \
-	-F "/build/.apk-build/stage" ./etc ./lib ./usr ./www
+# ---------- tar 剥离扩展属性后,选择原生或 docker 打包 ----------
+if command -v xattr >/dev/null 2>&1; then
+	xattr -cr "$STAGE" 2>/dev/null || true
+fi
+TARF="$WORK/stage.tar"
+( cd "$STAGE" && tar --no-mac-metadata -cf "$TARF" etc lib usr www ) 2>/dev/null \
+	|| ( cd "$STAGE" && tar -cf "$TARF" etc lib usr www )
+
+# 脚本 -s 参数(宿主路径)
+sargs=""
+for sc in post-install post-upgrade pre-install pre-deinstall post-deinstall; do
+	[ -f "$SCRIPTS/$sc" ] && sargs="$sargs -s $sc:$SCRIPTS/$sc"
+done
+
+echo "==> 包名: $NAME   版本: $VERSION-r$REL"
+echo "==> 依赖: $DEPS"
+
+if command -v apk >/dev/null 2>&1 && apk mkpkg --help >/dev/null 2>&1; then
+	echo "==> 模式: 原生 apk-tools"
+	mkdir -p "$WORK/native"
+	tar -xf "$TARF" -C "$WORK/native"
+	# shellcheck disable=SC2086
+	apk mkpkg -o "$OUTDIR/$NAME-$VERSION-r$REL.apk" \
+		-I "name:$NAME" -I "version:$VERSION-r$REL" -I arch:noarch \
+		-I "origin:$NAME" -I "maintainer:$MAINT" -I license:Apache-2.0 \
+		-I "url:$URLV" -I "description:$DESC" -I "depends:$DEPS" \
+		-I "provides:$NAME-any" $sargs \
+		-F "$WORK/native" ./etc ./lib ./usr ./www
+elif command -v docker >/dev/null 2>&1; then
+	echo "==> 模式: docker($IMAGE)"
+	# 容器内路径改写
+	csargs=""
+	for sc in post-install post-upgrade pre-install pre-deinstall post-deinstall; do
+		if [ -f "$SCRIPTS/$sc" ]; then csargs="$csargs -s $sc:/work/scripts/$sc"; fi
+	done
+	# shellcheck disable=SC2086
+	docker run --rm -v "$WORK:/work" -v "$OUTDIR:/out" "$IMAGE" sh -c "
+		set -e
+		mkdir -p /native/stage
+		tar -xf /work/$(basename "$TARF") -C /native/stage
+		apk mkpkg -o /out/$NAME-$VERSION-r$REL.apk \
+			-I 'name:$NAME' \
+			-I 'version:$VERSION-r$REL' \
+			-I arch:noarch \
+			-I 'origin:$NAME' \
+			-I 'maintainer:$MAINT' \
+			-I license:Apache-2.0 \
+			-I 'url:$URLV' \
+			-I 'description:$DESC' \
+			-I 'depends:$DEPS' \
+			-I 'provides:$NAME-any' $csargs \
+			-F /native/stage ./etc ./lib ./usr ./www
+	"
+else
+	echo "ERROR: 需要 apk-tools >= 3.x(含 mkpkg)或 docker"
+	exit 1
+fi
 
 echo "==> 完成:"
-ls -la "$OUT/$PKG-$VERSION-r$PKG_REL.apk"
-echo "==> 安装到路由器（OpenWrt 25.x，需已开启 untrusted 安装）:"
-echo "    scp $OUT/$PKG-$VERSION-r$PKG_REL.apk root@192.168.1.1:/tmp/"
-echo "    ssh root@192.168.1.1 apk add --allow-untrusted /tmp/$PKG-$VERSION-r$PKG_REL.apk"
+ls -la "$OUTDIR/$NAME-$VERSION-r$REL.apk"
