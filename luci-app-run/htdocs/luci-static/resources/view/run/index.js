@@ -113,6 +113,11 @@ function getDefaultText(key) {
 		'download_note': '支持 .run 脚本或 .zip 安装包合集，例如 https://example.com/packages.zip',
 		'downloading': '正在下载...',
 		'only_run': '这个链接看起来不是 .run 或 .zip 文件，请输入以 .run 或 .zip 结尾的下载地址。',
+		'copy_log': '复制',
+		'copied': '已复制 ✓',
+		'gh_slow_hint': '检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n建议使用加速前缀下载（自动拼接 https://gh-proxy.com/）。',
+		'download_direct': '直接下载',
+		'download_accelerated': '⚡ 加速下载',
 		'done_marker': '—— 执行完成 ✅ ——',
 		'gh_home': 'GitHub 项目主页'
 	};
@@ -161,7 +166,7 @@ var CSS = [
 	'.run-log-count{font-size:12px}',
 	'.run-log-clear{border:1px solid var(--border-color-high,#dfe3ec);background:transparent;border-radius:6px;padding:3px 12px;font-size:12px;cursor:pointer;color:var(--muted-color,#8a93a6);text-transform:none}',
 	'.run-log-clear:hover{color:#2563eb;border-color:#2563eb}',
-	'.run-log{background:#16181d;color:#d5dae2;border-radius:8px;padding:14px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;height:360px;min-height:200px;overflow-y:auto;overflow-wrap:break-word;white-space:pre-wrap}',
+	'.run-log{background:#16181d;color:#d5dae2;border-radius:8px;padding:14px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;height:360px;min-height:200px;overflow-y:auto;overflow-wrap:break-word;white-space:pre-wrap;user-select:text;-webkit-user-select:text;cursor:text}',
 	'.run-log div{min-height:1.45em}',
 	'.run-log .tl-err{color:#ff7b72}',
 	'.run-log .tl-warn{color:#e3b341}',
@@ -584,6 +589,11 @@ return view.extend({
 						showTipModal(_('only_run'));
 						return;
 					}
+					/* GitHub links are often slow in mainland China: offer a proxy prefix */
+					if (/^(https?:\/\/)?(raw\.githubusercontent\.com|github\.com)\//i.test(url)) {
+						self.offerGithubAccelerated(url);
+						return;
+					}
 					self.clearLogView(log);
 					self.startDownload(url);
 				});
@@ -647,6 +657,13 @@ return view.extend({
 					E('div', { class: 'run-log-tools' }, [
 						logCount,
 						E('label', {}, [follow, _('follow_log')]),
+						E('button', {
+							class: 'run-log-clear',
+							click: function (ev) {
+								ev.preventDefault();
+								self.copyLog(log, ev.target);
+							}
+						}, _('copy_log')),
 						E('button', {
 							class: 'run-log-clear',
 							click: function (ev) {
@@ -1005,6 +1022,60 @@ return view.extend({
 			if (field)
 				setTimeout(function () { field.focus(); }, 50);
 		}
+	},
+
+	/* -------- copy log (clipboard with http fallback) -------- */
+	copyLog: function (log, btn) {
+		var text = log.innerText;
+		var flash = function () {
+			btn.textContent = _('copied');
+			setTimeout(function () { btn.textContent = _('copy_log'); }, 1500);
+		};
+		var legacy = function () {
+			var ta = E('textarea', { style: 'position:fixed;top:-9999px;opacity:0' });
+			ta.value = text;
+			document.body.appendChild(ta);
+			ta.select();
+			try {
+				document.execCommand('copy');
+				flash();
+			} catch (e) { }
+			document.body.removeChild(ta);
+		};
+		if (navigator.clipboard && window.isSecureContext)
+			navigator.clipboard.writeText(text).then(flash, legacy);
+		else
+			legacy();
+	},
+
+	/* -------- GitHub download: offer accelerated prefix -------- */
+	offerGithubAccelerated: function (url) {
+		var self = this;
+		var els = this.els;
+
+		ui.showModal(_('tip_title'), [
+			E('p', { style: 'margin:4px 0 18px;line-height:1.75;white-space:pre-line' }, [_('gh_slow_hint')]),
+			E('div', { class: 'right' }, [
+				E('button', {
+					class: 'cbi-button',
+					click: function (ev) {
+						ev.stopPropagation();
+						ui.hideModal();
+						self.clearLogView(els.log);
+						self.startDownload(url);
+					}
+				}, _('download_direct')),
+				E('button', {
+					class: 'cbi-button cbi-button-apply',
+					click: function (ev) {
+						ev.stopPropagation();
+						ui.hideModal();
+						self.clearLogView(els.log);
+						self.startDownload('https://gh-proxy.com/' + url);
+					}
+				}, _('download_accelerated'))
+			])
+		]);
 	},
 
 	/* -------- log rendering engine --------

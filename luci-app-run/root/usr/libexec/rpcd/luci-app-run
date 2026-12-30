@@ -53,6 +53,15 @@ install_packages_in() {
     local dir="$1"
     local total=0 ok=0 failed=0 skipped=0 pkg ext rc magic
 
+    # list everything that came out of the archive first, so the user can
+    # see what the bundle actually contains
+    printf 'luci-app-run: extracted files:\n'
+    find "$dir" -type f 2>/dev/null | sort | while IFS= read -r f; do
+        fsz="$(wc -c < "$f" 2>/dev/null | tr -d ' ')"
+        printf '  %s (%s bytes)\n' "${f#"$dir"/}" "$fsz"
+    done
+    printf '\n'
+
     while IFS= read -r pkg; do
         [ -n "$pkg" ] || continue
         case "$pkg" in
@@ -379,9 +388,11 @@ download_run() {
         printf 'luci-app-run: downloading %s\n\n' "$url"
         
         if command -v curl >/dev/null 2>&1; then
-            curl -L -o "$filename" "$url"
+            # silent progress meter: raw progress tables flood the log with
+            # unbreakable number rows on non-tty output
+            curl -fL -s -o "$filename" "$url"
         elif command -v wget >/dev/null 2>&1; then
-            wget -O "$filename" "$url"
+            wget -q -O "$filename" "$url"
         else
             printf 'luci-app-run: error: neither curl nor wget is available\n'
             exit 1
@@ -393,7 +404,8 @@ download_run() {
             exit "$rc"
         fi
         
-        printf '\nluci-app-run: download completed at %s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+        dlsz="$(wc -c < "$filename" 2>/dev/null | tr -d ' ')"
+        printf '\nluci-app-run: download completed (%s bytes) at %s\n' "$dlsz" "$(date '+%Y-%m-%d %H:%M:%S')"
         
         case "$filename" in
             *.zip)

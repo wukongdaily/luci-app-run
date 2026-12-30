@@ -53,7 +53,12 @@
 		"downloading": "正在下载...",
 		"only_run": "这个链接看起来不是 .run 或 .zip 文件，请输入以 .run 或 .zip 结尾的下载地址。",
 		"done_marker": "—— 执行完成 ✅ ——",
-		"gh_home": "GitHub 项目主页"
+		"gh_home": "GitHub 项目主页",
+		"copy_log": "复制",
+		"copied": "已复制 ✓",
+		"gh_slow_hint": "检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n建议使用加速前缀下载（自动拼接 https://gh-proxy.com/）。",
+		"download_direct": "直接下载",
+		"download_accelerated": "⚡ 加速下载"
 	},
 	"en": {
 		"title": "Run Installer",
@@ -109,6 +114,11 @@
 		"downloading": "Downloading...",
 		"only_run": "That link does not look like a .run or .zip file. Please enter a URL ending in .run or .zip.",
 		"done_marker": "—— Finished ✅ ——",
-		"gh_home": "GitHub project page"
+		"gh_home": "GitHub project page",
+		"copy_log": "Copy",
+		"copied": "Copied ✓",
+		"gh_slow_hint": "This is a GitHub URL. Direct access may be slow or fail in mainland China.\n\nTip: download through the accelerator prefix (https://gh-proxy.com/).",
+		"download_direct": "Download direct",
+		"download_accelerated": "⚡ Download accelerated"
 	}
 }
