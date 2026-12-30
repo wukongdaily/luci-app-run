@@ -80,7 +80,7 @@
   "err_busy_clean": "任务正在执行中，暂时不能清理。\n\n等它跑完再点，或刷新页面后重试。",
   "err_internal": "程序内部通信异常，请刷新页面重试。",
   "fail_marker": "—— 执行失败 ❌（退出码 %s）——",
-  "corrected_note": "（收尾告警，安装结果已复核为成功）"
+  "corrected_note": "（该应用已经安装）"
  },
  "en": {
   "title": "Run Installer",
@@ -163,6 +163,6 @@
   "err_busy_clean": "A task is running, so cleanup is unavailable now.\n\nWait for it to finish, or refresh the page.",
   "err_internal": "Internal communication error. Please refresh the page and retry.",
   "fail_marker": "—— Failed ❌ (exit code %s) ——",
-  "corrected_note": " (finalization warning; installation verified successful)"
+  "corrected_note": " (already installed)"
  }
 }

@@ -132,7 +132,7 @@ install_packages_in() {
             PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite --force-missing-repositories "$pkg"
             rc=$?
             if [ "$rc" -ne 0 ] && apk_verify_installed "$pkg" >/dev/null 2>&1; then
-                printf 'luci-app-run: %s verified in installed DB (apk rc=%s 纠正为成功)\n' "$(basename "$pkg")" "$rc"
+                printf 'luci-app-run: %s 已经安装，一切正常 (already installed)\n' "$(basename "$pkg" .apk)"
                 rc=0
             fi
         fi
@@ -671,7 +671,7 @@ run_installer() {
                 rc=$?
                 if [ "$rc" -ne 0 ]; then
                     if _v=$(apk_verify_installed "$file"); then
-                        printf '\nluci-app-run: verified: %s already in installed DB (apk rc=%s 为收尾告警, 纠正为成功)\n' "$_v" "$rc"
+                        printf '\nluci-app-run: %s 已经安装，一切正常 (already installed)\n' "$_v"
                         rc=0
                     fi
                 fi

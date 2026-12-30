@@ -418,7 +418,7 @@ var RE_OK = /(\bok\b|okay|success\w*|\bdone\b|completed|finished|installed|confi
 /* apk 收尾的 "N error; X MiB in Y packages" 摘要行与后端复核纠正标记:
  * 标记出现后把先前那条摘要降级为黄色,真失败(无标记)保持红色 */
 var RE_ERRCOUNT_SUMMARY = /^\s*\d+\s+errors?\s*;.*\bMiB in\b/i;
-var RE_CORRECTION = /installed DB|纠正为成功/;
+var RE_CORRECTION = /已经安装|already installed|installed DB|纠正为成功/;
 
 function classifyPlainLine(line) {
 	if (RE_ERR.test(line))
