@@ -64,19 +64,22 @@ extract_zip() {
 # 复核层:apk 事务可能因收尾告警(脚本、索引、锁)返回非 0 但包已真实写入。
 # 从文件名反推 名称+版本 对,要求 /lib/apk/db/installed 中 P: 与 V: 精确命中才判成功。
 apk_verify_installed() {
-    _f="$1"
+    _nm=$(basename "$1" .apk)
     [ -r /lib/apk/db/installed ] || return 1
-    _n=$(basename "$_f"); _n="${_n%.apk}"
-    while :; do
-        _ver=$(printf '%s' "$_n" | sed -n 's/-\([0-9][^-]*\)$/\1/p')
-        [ -n "$_ver" ] || break
-        _name="${_n%-$_ver}"
-        [ -n "$_name" ] || break
-        if grep -A1 "^P:$_name$" /lib/apk/db/installed 2>/dev/null | grep -qx "V:$_ver"; then
-            printf '%s' "$_name"
-            return 0
-        fi
-        _n="$_name"
+    _acc=""
+    while [ "$_nm" != "${_nm%-*}" ]; do
+        _seg="${_nm##*-}"
+        _nm="${_nm%-*}"
+        [ -n "$_acc" ] && _cand="$_seg-$_acc" || _cand="$_seg"
+        case "$_seg" in
+            [0-9]*)
+                if grep -A1 "^P:$_nm$" /lib/apk/db/installed 2>/dev/null | grep -qx "V:$_cand"; then
+                    printf '%s' "$_nm"
+                    return 0
+                fi
+                ;;
+        esac
+        _acc="$_cand"
     done
     return 1
 }
