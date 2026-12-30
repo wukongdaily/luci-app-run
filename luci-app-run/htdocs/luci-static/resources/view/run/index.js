@@ -255,10 +255,10 @@ var downloadRun = rpc.declare({
 
 function formatBytes(size) {
 	if (size >= 1024 * 1024)
-		return '%.1f MiB'.format(size / 1024 / 1024);
+		return '%.1f MB'.format(size / 1024 / 1024);
 
 	if (size >= 1024)
-		return '%.1f KiB'.format(size / 1024);
+		return '%.0f KB'.format(size / 1024);
 
 	return '%d B'.format(size);
 }
@@ -1034,12 +1034,15 @@ return view.extend({
 						clearInterval(self.dlTimer);
 						self.dlTimer = null;
 						els.cancelDl.style.display = 'none';
+						/* 拉满动画:无论还剩多少,统一用一段补间收尾,给足仪式感 */
+						els.progressFill.style.transition = 'width .7s cubic-bezier(.33,0,.2,1)';
 						els.progressFill.style.width = '100%';
 						els.progressFill.style.opacity = '1';
 						els.progressMeta.children[1].textContent = '100%';
 						els.stText.textContent = _('download_done_run');
 
 						setTimeout(function () {
+							els.progressFill.style.transition = '';
 							els.progress.style.display = 'none';
 							els.progressMeta.style.display = 'none';
 							self.currentUploadId = id;
@@ -1047,7 +1050,7 @@ return view.extend({
 							self.currentFileType = fileExt(res.filename || 'x.run') || '.run';
 							self.clearLogView(els.log);
 							self.startRun('');
-						}, 400);
+						}, 850);
 					} else if (s.state === 'failed') {
 						clearInterval(self.dlTimer);
 						self.dlTimer = null;

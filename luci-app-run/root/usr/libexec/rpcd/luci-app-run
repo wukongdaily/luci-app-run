@@ -31,6 +31,18 @@ EOS
     return 0
 }
 
+# human readable size for logs: B / KB / MB
+fmt_size() {
+    local b="$1"
+    if [ "$b" -ge 1048576 ]; then
+        awk "BEGIN{printf \"%.1f MB\", $b/1048576}"
+    elif [ "$b" -ge 1024 ]; then
+        awk "BEGIN{printf \"%.0f KB\", $b/1024}"
+    else
+        printf '%s B' "$b"
+    fi
+}
+
 # Extract a .zip archive into $2 (returns non-zero on failure)
 extract_zip() {
     local src="$1" dest="$2"
@@ -58,7 +70,7 @@ install_packages_in() {
     printf 'luci-app-run: extracted files:\n'
     find "$dir" -type f 2>/dev/null | sort | while IFS= read -r f; do
         fsz="$(wc -c < "$f" 2>/dev/null | tr -d ' ')"
-        printf '  %s (%s bytes)\n' "${f#"$dir"/}" "$fsz"
+        printf '  %s (%s)\n' "${f#"$dir"/}" "$(fmt_size "${fsz:-0}")"
     done
     printf '\n'
 
@@ -414,7 +426,7 @@ download_run() {
         fi
         
         dlsz="$(wc -c < "$filename" 2>/dev/null | tr -d ' ')"
-        printf '\nluci-app-run: download completed (%s bytes) at %s\n' "$dlsz" "$(date '+%Y-%m-%d %H:%M:%S')"
+        printf '\nluci-app-run: download completed (%s) at %s\n' "$(fmt_size "${dlsz:-0}")" "$(date '+%Y-%m-%d %H:%M:%S')"
         
         case "$filename" in
             *.zip)
