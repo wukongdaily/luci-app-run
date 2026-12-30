@@ -415,6 +415,10 @@ function parseAnsiLine(line, startStyle) {
 var RE_ERR = /(error|fatal|fail(ed|ure)?s?\b|cannot|no such|not found|denied|unable to|conflict|corrupt|invalid|broken|错误|失败|无法|不存在|冲突|拒绝)/i;
 var RE_WARN = /(warning|warn\b|deprecated|跳过|警告|注意)/i;
 var RE_OK = /(\bok\b|okay|success\w*|\bdone\b|completed|finished|installed|configured|verified|\[ok\]|完成|成功|✅)/i;
+/* apk 收尾的 "N error; X MiB in Y packages" 摘要行与后端复核纠正标记:
+ * 标记出现后把先前那条摘要降级为黄色,真失败(无标记)保持红色 */
+var RE_ERRCOUNT_SUMMARY = /^\s*\d+\s+errors?\s*;.*\bMiB in\b/i;
+var RE_CORRECTION = /installed DB|纠正为成功/;
 
 function classifyPlainLine(line) {
 	if (RE_ERR.test(line))
@@ -1325,6 +1329,15 @@ return view.extend({
 				div.appendChild(document.createTextNode(p.t));
 			}
 		}
+
+		if (RE_ERRCOUNT_SUMMARY.test(line)) {
+			this.lastErrSummaryEl = div;
+		} else if (RE_CORRECTION.test(line) && this.lastErrSummaryEl) {
+			this.lastErrSummaryEl.className = 'tl-warn';
+			this.lastErrSummaryEl.appendChild(E('span', { class: 'tl-dim' }, _('corrected_note')));
+			this.lastErrSummaryEl = null;
+		}
+
 		return { div: div, style: res.style };
 	},
 
