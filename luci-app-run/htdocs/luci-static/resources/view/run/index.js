@@ -108,7 +108,7 @@ function getDefaultText(key) {
 		'cancel': '取消',
 		'confirm': '执行',
 		'auto_cleaned': '执行完毕，已自动清理临时文件。',
-		'download_run': '下载并执行 .run / .zip',
+		'download_run': '从网络下载 .run / .zip',
 		'download_starting': '正在发起下载…',
 		'downloading_pct': '正在下载 %s：%s',
 		'download_done_run': '下载完成，开始执行…',
@@ -160,6 +160,8 @@ var CSS = [
 	'.run-btn.run-btn-primary:hover{background:#1d4fd8;color:#fff}',
 	'.run-btn.run-btn-danger{color:#dc2626;border-color:rgba(220,38,38,.35);margin-left:auto}',
 	'.run-btn.run-btn-danger:hover{background:rgba(220,38,38,.06);border-color:#dc2626;color:#dc2626}',
+	'.run-btn.run-dl{width:100%;justify-content:center;padding:13px 16px;font-size:14px;font-weight:600;border:2px dashed #2563eb;color:#2563eb;background:rgba(37,99,235,.04);border-radius:10px;gap:8px}',
+	'.run-btn.run-dl:hover{background:rgba(37,99,235,.10);border-style:solid;border-color:#2563eb;color:#2563eb}',
 	'.run-btn:disabled{opacity:.45;cursor:not-allowed}',
 	'.run-status{margin-top:12px;font-size:12.5px;color:var(--muted-color,#8a93a6);display:flex;align-items:center;gap:8px;min-height:18px}',
 	'.run-dot{width:8px;height:8px;border-radius:50%;background:var(--muted-color,#8a93a6);flex:none}',
@@ -608,7 +610,7 @@ return view.extend({
 		}, _('cancel_download'));
 
 		var downloadButton = E('button', {
-			class: 'run-btn',
+			class: 'run-btn run-dl',
 			click: function (ev) {
 				ev.preventDefault();
 				if (self.active) {
@@ -631,7 +633,7 @@ return view.extend({
 					self.startDownload(url);
 				});
 			}
-		}, _('download_run'));
+		}, '⬇  ' + _('download_run'));
 
 		self.els = {
 			dropzone: dropzone,
@@ -898,19 +900,25 @@ return view.extend({
 				els.progressMeta.children[1].textContent = '100%';
 
 				var done = function () {
+					els.progressFill.style.transition = 'width .7s cubic-bezier(.33,0,.2,1)';
+					els.progressFill.style.width = '100%';
+					els.progressMeta.children[1].textContent = '100%';
 					els.dropzone.classList.add('has-file');
 					els.dzFile.innerHTML = '';
 					els.dzFile.appendChild(E('span', { class: 'run-file-chip' }, [
 						file.name,
 						E('span', { class: 'ext' }, formatBytes(file.size) + ' · ' + ext)
 					]));
-					els.progress.style.display = 'none';
-					els.progressMeta.style.display = 'none';
 					els.stDot.className = 'run-dot done';
 					els.stText.textContent = _('upload_done', file.name, formatBytes(file.size));
 
-					/* auto-run; .sh gets one (enter-through) args prompt */
-					self.clearLogView(els.log);
+					/* auto-run after the bar's closing animation lands */
+					setTimeout(function () {
+						els.progressFill.style.transition = '';
+						els.progress.style.display = 'none';
+						els.progressMeta.style.display = 'none';
+						els.dzMain.textContent = _('drop_uploading');
+						self.clearLogView(els.log);
 					if (ext === '.sh') {
 						self.showInputModal(_('script_args'), _('args_hint'), _('args_note'),
 							function (v) { self.startRun(v.trim()); },
@@ -918,6 +926,7 @@ return view.extend({
 					} else {
 						self.startRun('');
 					}
+					}, 850);
 					resolve();
 				};
 
