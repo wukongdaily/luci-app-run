@@ -90,7 +90,7 @@ install_packages_in() {
                 skipped=$((skipped + 1))
                 continue
             fi
-            PATH="$SHIM_DIR:$PATH" opkg install "$pkg"
+            PATH="$SHIM_DIR:$PATH" opkg install --force-overwrite "$pkg"
             rc=$?
         else
             magic="$(head -c 4 "$pkg" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')"
@@ -106,7 +106,7 @@ install_packages_in() {
                 skipped=$((skipped + 1))
                 continue
             fi
-            PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted "$pkg"
+            PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite "$pkg"
             rc=$?
         fi
         if [ "$rc" -eq 0 ]; then
@@ -617,7 +617,7 @@ run_installer() {
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"
                 printf 'luci-app-run: installing ipk package %s\n\n' "$file"
-                PATH="$SHIM_DIR:$PATH" opkg install "$file"
+                PATH="$SHIM_DIR:$PATH" opkg install --force-overwrite "$file"
                 rc=$?
                 printf '\nluci-app-run: opkg exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
@@ -640,7 +640,7 @@ run_installer() {
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"
                 printf 'luci-app-run: installing apk package %s\n\n' "$file"
-                PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted "$file"
+                PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite "$file"
                 rc=$?
                 printf '\nluci-app-run: apk exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
