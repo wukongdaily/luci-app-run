@@ -108,7 +108,13 @@ function getDefaultText(key) {
 		'cancel': '取消',
 		'confirm': '执行',
 		'auto_cleaned': '执行完毕，已自动清理临时文件。',
-		'download_run': '下载并执行 .run',
+		'download_run': '下载并执行 .run / .zip',
+		'download_starting': '正在发起下载…',
+		'downloading_pct': '正在下载 %s：%s',
+		'download_done_run': '下载完成，开始执行…',
+		'download_failed_short': '下载失败。',
+		'download_cancelled': '下载已取消。',
+		'cancel_download': '取消下载',
 		'download_url': '请输入 .run 或 .zip 文件的下载地址',
 		'download_note': '支持 .run 脚本或 .zip 安装包合集，例如 https://example.com/packages.zip',
 		'downloading': '正在下载...',
@@ -216,6 +222,24 @@ var readLog = rpc.declare({
 	object: 'luci-app-run',
 	method: 'read_log',
 	params: ['offset']
+});
+
+var downloadStart = rpc.declare({
+	object: 'luci-app-run',
+	method: 'download_start',
+	params: ['url']
+});
+
+var downloadStatus = rpc.declare({
+	object: 'luci-app-run',
+	method: 'download_status',
+	params: ['id']
+});
+
+var downloadCancel = rpc.declare({
+	object: 'luci-app-run',
+	method: 'download_cancel',
+	params: ['id']
 });
 
 var cleanup = rpc.declare({
@@ -574,6 +598,15 @@ return view.extend({
 			}
 		}, _('clean_up'));
 
+		var cancelDl = E('button', {
+			class: 'run-btn',
+			style: 'display:none',
+			click: function (ev) {
+				ev.preventDefault();
+				self.cancelDownload();
+			}
+		}, _('cancel_download'));
+
 		var downloadButton = E('button', {
 			class: 'run-btn',
 			click: function (ev) {
@@ -610,6 +643,7 @@ return view.extend({
 			stDot: stDot,
 			stText: stText,
 			retryButton: retryButton,
+			cancelDl: cancelDl,
 			log: log,
 			logCount: logCount,
 			follow: follow
@@ -645,6 +679,7 @@ return view.extend({
 				progressMeta,
 				E('div', { class: 'run-btns' }, [
 					downloadButton,
+					cancelDl,
 					cleanButton
 				]),
 				E('div', { class: 'run-status' }, [stDot, stText]),
@@ -954,25 +989,112 @@ return view.extend({
 		var self = this;
 		var els = this.els;
 
-		this.active = true;
-		this.prevRunning = false;
-		this.autoCleanType = null;
-		els.stText.textContent = _('downloading');
-		els.stDot.className = 'run-dot';
+		els.stDot.className = 'run-dot running';
+		els.stText.textContent = _('download_starting');
+		els.progress.style.display = 'block';
+		els.progressFill.style.width = '0%';
+		els.progressFill.style.opacity = '1';
+		els.progressMeta.style.display = 'flex';
+		els.progressMeta.children[0].textContent = '';
+		els.progressMeta.children[1].textContent = '0%';
+		els.cancelDl.style.display = '';
+		this.dlId = null;
 
-		return downloadRun(url).then(function (res) {
+		return downloadStart(url).then(function (res) {
 			if (res && res.error)
 				throw new Error(res.error);
 
-			self.logOffset = 0;
-			self.prevRunning = true;
-			els.stDot.className = 'run-dot running';
-			els.stText.textContent = _('started', res.pid);
-			self.startTimer();
+			var id = res.id;
+			var base = res.total || 0;
+			self.dlId = id;
+			els.progressMeta.children[0].textContent = res.filename || '';
+
+			self.dlTimer = setInterval(function () {
+				downloadStatus(id).then(function (s) {
+					if (!s || s.error) return;
+
+					var size = s.size || 0;
+					var tot = s.total || base || 0;
+					var shown;
+
+					if (tot > 0) {
+						var pct = Math.min(99, Math.floor(size * 100 / tot));
+						els.progressFill.style.width = pct + '%';
+						shown = pct + '%';
+						els.progressMeta.children[1].textContent = shown + ' · ' + formatBytes(size);
+					} else {
+						els.progressFill.style.width = '100%';
+						els.progressFill.style.opacity = '.45';
+						shown = formatBytes(size);
+						els.progressMeta.children[1].textContent = shown;
+					}
+					els.stText.textContent = _('downloading_pct', res.filename || '', shown);
+
+					if (s.state === 'done') {
+						clearInterval(self.dlTimer);
+						self.dlTimer = null;
+						els.cancelDl.style.display = 'none';
+						els.progressFill.style.width = '100%';
+						els.progressFill.style.opacity = '1';
+						els.progressMeta.children[1].textContent = '100%';
+						els.stText.textContent = _('download_done_run');
+
+						setTimeout(function () {
+							els.progress.style.display = 'none';
+							els.progressMeta.style.display = 'none';
+							self.currentUploadId = id;
+							self.currentFileName = res.filename;
+							self.currentFileType = fileExt(res.filename || 'x.run') || '.run';
+							self.clearLogView(els.log);
+							self.startRun('');
+						}, 400);
+					} else if (s.state === 'failed') {
+						clearInterval(self.dlTimer);
+						self.dlTimer = null;
+						els.cancelDl.style.display = 'none';
+						els.progress.style.display = 'none';
+						els.progressMeta.style.display = 'none';
+						els.stDot.className = 'run-dot error';
+						els.stText.textContent = _('download_failed_short');
+					}
+				}).catch(function () { });
+			}, 500);
 		}).catch(function (err) {
-			self.active = false;
+			if (self.dlTimer) {
+				clearInterval(self.dlTimer);
+				self.dlTimer = null;
+			}
+			els.cancelDl.style.display = 'none';
+			els.progress.style.display = 'none';
+			els.progressFill.style.opacity = '1';
 			els.stDot.className = 'run-dot error';
-			ui.addNotification(null, E('p', [err.message || err]), 'danger');
+			els.stText.textContent = _('download_failed_short');
+			if (err && err.message)
+				ui.addNotification(null, E('p', [err.message]), 'danger');
+		});
+	},
+
+	cancelDownload: function () {
+		var self = this;
+		var els = this.els;
+
+		if (this.dlTimer) {
+			clearInterval(this.dlTimer);
+			this.dlTimer = null;
+		}
+
+		return downloadCancel(this.dlId || 'none').then(function () {
+			els.cancelDl.style.display = 'none';
+			els.progress.style.display = 'none';
+			els.progressMeta.style.display = 'none';
+			els.progressFill.style.width = '0%';
+			els.progressFill.style.opacity = '1';
+			els.stDot.className = 'run-dot';
+			els.stText.textContent = _('download_cancelled');
+		}).catch(function () {
+			els.cancelDl.style.display = 'none';
+			els.progress.style.display = 'none';
+			els.progressMeta.style.display = 'none';
 		});
 	},
 

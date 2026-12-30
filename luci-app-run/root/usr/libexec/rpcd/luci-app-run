@@ -243,6 +243,15 @@ method_list() {
 	"download_run": {
 		"url": "String"
 	},
+	"download_start": {
+		"url": "String"
+	},
+	"download_status": {
+		"id": "String"
+	},
+	"download_cancel": {
+		"id": "String"
+	},
 	"cleanup": {},
 	"version": {},
 	"capabilities": {}
@@ -438,6 +447,121 @@ download_run() {
     json_add_int pid "$pid"
     json_add_string log "$log"
     json_add_string filename "$filename"
+    json_dump
+}
+
+# Two-phase download (UI progress bar) so download never pollutes the run log
+download_start() {
+    load_input
+    get_string url
+
+    [ -n "$url" ] || { json_error "Missing URL"; return; }
+
+    local filename id dir total now
+    filename="${url##*/}"
+    filename="${filename%%\?*}"
+    case "$filename" in
+        *.run|*.zip) ;;
+        *) json_error "Only .run and .zip files are supported for download"; return ;;
+    esac
+
+    read_state
+    if [ -n "$PID" ] && ! is_running "$PID"; then
+        rm -f "$STATE_FILE"
+        unset PID
+    fi
+    if is_running "$PID"; then
+        json_error "Another installer is already running"
+        return
+    fi
+
+    id="dl_$(date +%s)_$$"
+    id="$(printf '%s' "$id" | tr -cd 'A-Za-z0-9_-')"
+    dir="$(session_dir "$id")"
+    mkdir -p "$dir" || { json_error "Unable to create download directory"; return; }
+    printf '%s' "$filename" > "$dir/name"
+
+    # best-effort total size for the progress bar
+    total=0
+    if command -v curl >/dev/null 2>&1; then
+        total="$(curl -sIL --max-time 15 "$url" 2>/dev/null | tr -d '\r' \
+            | awk 'tolower($1)=="content-length:"{v=$2} END{print v+0}')"
+    fi
+    case "$total" in ''|*[!0-9]*) total=0 ;; esac
+    printf '%s' "$total" > "$dir/total"
+
+    (
+        cd "$dir" || exit 1
+        if command -v curl >/dev/null 2>&1; then
+            curl -fL -s -o "$filename" "$url" &
+            echo "$!" > "$dir/curlpid"
+            wait
+            rc=$?
+        elif command -v wget >/dev/null 2>&1; then
+            wget -q -O "$filename" "$url" &
+            echo "$!" > "$dir/curlpid"
+            wait
+            rc=$?
+        else
+            rc=127
+        fi
+        if [ "$rc" -eq 0 ] && [ -s "$filename" ]; then
+            printf 'done' > "$dir/dlstate"
+        else
+            printf 'failed' > "$dir/dlstate"
+            rm -f "$filename"
+        fi
+    ) > "$dir/dllog" 2>&1 &
+    printf '%s' "$!" > "$dir/dlpid"
+
+    json_init
+    json_add_int code 0
+    json_add_string id "$id"
+    json_add_string filename "$filename"
+    json_add_int total "$total"
+    json_dump
+}
+
+download_status() {
+    load_input
+    get_string id
+    valid_id "$id" || { json_error "Invalid id"; return; }
+
+    local dir state size total fname
+    dir="$(session_dir "$id")"
+    [ -d "$dir" ] || { json_error "Unknown download id"; return; }
+
+    state="$(cat "$dir/dlstate" 2>/dev/null)"
+    fname="$(cat "$dir/name" 2>/dev/null)"
+    size="$(wc -c < "$dir/$fname" 2>/dev/null | tr -d ' ')"
+    [ -n "$size" ] || size=0
+    total="$(cat "$dir/total" 2>/dev/null)"
+    case "$total" in ''|*[!0-9]*) total=0 ;; esac
+
+    json_init
+    json_add_int code 0
+    json_add_string state "${state:-running}"
+    json_add_int size "$size"
+    json_add_int total "$total"
+    json_dump
+}
+
+download_cancel() {
+    load_input
+    get_string id
+    valid_id "$id" || { json_error "Invalid id"; return; }
+
+    local dir p c
+    dir="$(session_dir "$id")"
+    if [ -d "$dir" ]; then
+        p="$(cat "$dir/dlpid" 2>/dev/null)"
+        c="$(cat "$dir/curlpid" 2>/dev/null)"
+        [ -n "$c" ] && kill -9 "$c" 2>/dev/null
+        [ -n "$p" ] && kill -9 "$p" 2>/dev/null
+        rm -rf "$dir"
+    fi
+    json_init
+    json_add_int code 0
     json_dump
 }
 
@@ -680,6 +804,9 @@ case "$1" in
             upload_finish) upload_finish ;;
             run) run_installer ;;
             download_run) download_run ;;
+            download_start) download_start ;;
+            download_status) download_status ;;
+            download_cancel) download_cancel ;;
             status) status ;;
             read_log) read_log ;;
             cleanup) cleanup ;;

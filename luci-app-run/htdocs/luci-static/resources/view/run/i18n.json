@@ -47,7 +47,7 @@
 		"cancel": "取消",
 		"confirm": "执行",
 		"auto_cleaned": "执行完毕，已自动清理临时文件。",
-		"download_run": "下载并执行 .run",
+		"download_run": "下载并执行 .run / .zip",
 		"download_url": "请输入 .run 或 .zip 文件的下载地址",
 		"download_note": "支持 .run 脚本或 .zip 安装包合集，例如 https://example.com/packages.zip",
 		"downloading": "正在下载...",
@@ -58,7 +58,13 @@
 		"copied": "已复制 ✓",
 		"gh_slow_hint": "检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n建议使用加速前缀下载（自动拼接 https://gh-proxy.com/）。",
 		"download_direct": "直接下载",
-		"download_accelerated": "⚡ 加速下载"
+		"download_accelerated": "⚡ 加速下载",
+		"download_starting": "正在发起下载…",
+		"downloading_pct": "正在下载 %s：%s",
+		"download_done_run": "下载完成，开始执行…",
+		"download_failed_short": "下载失败。",
+		"download_cancelled": "下载已取消。",
+		"cancel_download": "取消下载"
 	},
 	"en": {
 		"title": "Run Installer",
@@ -108,7 +114,7 @@
 		"cancel": "Cancel",
 		"confirm": "Run",
 		"auto_cleaned": "Execution complete, temporary files cleaned automatically.",
-		"download_run": "Download and run .run",
+		"download_run": "Download & run .run / .zip",
 		"download_url": "Enter the .run or .zip download URL",
 		"download_note": "Supports .run scripts and .zip package bundles, e.g. https://example.com/packages.zip",
 		"downloading": "Downloading...",
@@ -119,6 +125,12 @@
 		"copied": "Copied ✓",
 		"gh_slow_hint": "This is a GitHub URL. Direct access may be slow or fail in mainland China.\n\nTip: download through the accelerator prefix (https://gh-proxy.com/).",
 		"download_direct": "Download direct",
-		"download_accelerated": "⚡ Download accelerated"
+		"download_accelerated": "⚡ Download accelerated",
+		"download_starting": "Starting download…",
+		"downloading_pct": "Downloading %s: %s",
+		"download_done_run": "Download complete, running now…",
+		"download_failed_short": "Download failed.",
+		"download_cancelled": "Download cancelled.",
+		"cancel_download": "Cancel download"
 	}
 }
