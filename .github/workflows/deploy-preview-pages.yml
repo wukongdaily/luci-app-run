@@ -1,0 +1,45 @@
+name: Deploy Preview Page (GitHub Pages)
+
+# 把 preview/ 目录发布为 GitHub Pages 界面演示站。
+# 仓库 Settings → Pages → Source 已设为 GitHub Actions。
+# 上线地址: https://wukongdaily.github.io/luci-app-run/
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'preview/**'
+      - '.github/workflows/deploy-preview-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只保留最新一次部署,旧任务自动取消
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run安装器 · 新版界面在线预览 (luci-app-run)</title>
+<meta name="description" content="luci-app-run 新版 LuCI 界面交互演示：拖入即执行、包格式防呆、彩色执行日志。">
+<style>
+  :root{--body-bg:#edeff5;--panel-bg:#fff;--text-color:#333;--muted:#8a93a6;--border:#dfe3ec;--accent:#2563eb;--danger:#dc2626;--ok:#16a34a;--log-bg:#16181d;--log-fg:#d5dae2;--radius:10px}
+  @media (prefers-color-scheme: dark){:root{--body-bg:#15171c;--panel-bg:#1f222a;--text-color:#d8dce4;--border:#2e323d;--log-bg:#101216}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;color:var(--text-color);background:var(--body-bg)}
+  .navbar{background:var(--panel-bg);border-bottom:1px solid var(--border);padding:10px 24px;font-size:13px;color:var(--muted);display:flex;gap:18px;align-items:center}
+  .navbar b{color:var(--text-color)}
+  .wrap{max-width:min(1100px,94vw);margin:22px auto 60px;padding:0 16px}
+  .head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .head h1{font-size:20px;margin:0;font-weight:600}
+  .ver{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:99px;padding:2px 10px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .gh{width:24px;height:24px;opacity:.7;transition:.15s}
+  .gh:hover{opacity:1}
+  .desc{color:var(--muted);margin:0 0 16px}
+  .card{background:var(--panel-bg);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px}
+  .card>h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 14px;display:flex;align-items:center;gap:8px}
+  .card>h2::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--accent)}
+  .dz{border:2px dashed var(--border);border-radius:var(--radius);padding:32px 20px;text-align:center;color:var(--muted);cursor:pointer;transition:.15s}
+  .dz:hover,.dz.drag{border-color:var(--accent);background:rgba(37,99,235,.05)}
+  .dz.has-file{border-style:solid;border-color:var(--ok);background:rgba(22,163,74,.05)}
+  .dz .ic{font-size:30px;display:block;margin-bottom:10px;opacity:.55}
+  .dz .m1{font-size:15px;color:var(--text-color);margin-bottom:5px;font-weight:500}
+  .dz .m2{font-size:12.5px}
+  .chip{display:inline-flex;gap:8px;align-items:center;background:rgba(22,163,74,.12);color:var(--ok);border-radius:99px;padding:4px 14px;font-size:13px;margin-top:8px}
+  .chip .t{font-size:11px;opacity:.8}
+  .pbar{height:6px;border-radius:3px;background:var(--border);margin-top:14px;overflow:hidden;display:none}
+  .pfill{height:100%;width:0;background:var(--accent);transition:width .15s linear}
+  .pmeta{display:none;margin-top:6px;font-size:12px;color:var(--muted);justify-content:space-between}
+  .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+  .btn{border-radius:7px;padding:8px 16px;font-size:13.5px;font-family:inherit;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-color);transition:.12s;line-height:1.2}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.red{color:var(--danger);border-color:rgba(220,38,38,.35);margin-left:auto}
+  .btn.red:hover{border-color:var(--danger);background:rgba(220,38,38,.06)}
+  .st{margin-top:12px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;min-height:18px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.run{background:var(--accent);animation:p 1.2s ease infinite}
+  .dot.ok{background:var(--ok)}
+  .dot.err{background:var(--danger)}
+  @keyframes p{50%{opacity:.35}}
+  .lt{margin-left:auto;display:flex;gap:14px;align-items:center;font-weight:400}
+  .lt label{display:inline-flex;gap:5px;align-items:center;cursor:pointer;font-size:12.5px}
+  .lc{font-size:12px;color:var(--muted)}
+  .log{background:var(--log-bg);color:var(--log-fg);border-radius:8px;padding:14px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;height:380px;overflow-y:auto;overflow-wrap:break-word;white-space:pre-wrap}
+  .log div{min-height:1.45em}
+  .log .tl-err{color:#ff7b72}.log .tl-warn{color:#e3b341}.log .tl-ok{color:#6bd18a}.log .tl-dim{color:#7f8794}
+  .log .empty{color:#7f8794}
+  .mask{position:fixed;inset:0;background:rgba(8,10,14,.5);display:none;align-items:center;justify-content:center;z-index:900}
+  .mask.show{display:flex}
+  .modal{width:470px;max-width:calc(100vw - 40px);background:var(--panel-bg);border:1px solid var(--border);border-radius:12px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .modal h3{margin:0 0 14px;font-size:15px}
+  .modal input{width:100%;padding:9px 12px;font:inherit;border:1px solid var(--border);border-radius:7px;background:var(--body-bg);color:var(--text-color);outline:none}
+  .modal input:focus{border-color:var(--accent)}
+  .mf{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .mh{font-size:12px;color:var(--muted);margin-top:8px;white-space:pre-line;line-height:1.75}
+  .demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:14px}
+  .demo .btn{padding:5px 12px;font-size:12px}
+  select.ds{font:inherit;font-size:12px;color:var(--text-color);background:var(--panel-bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px}
+  footer{text-align:center;font-size:12px;color:var(--muted);margin-top:30px}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="navbar"><b>OpenWrt</b><span>状态</span><span>系统</span><span>服务</span><span>网络</span><span>服务 › 当前页</span></div>
+<div class="wrap">
+  <div class="demo">
+    <span>在线演示（点按钮 = 模拟拖入该文件）：</span>
+    <button class="btn" onclick="demo('run')">.run 脚本</button>
+    <button class="btn" onclick="demo('sh')">.sh 脚本(弹参数框)</button>
+    <button class="btn" onclick="demo('ipk')">.ipk 安装包</button>
+    <button class="btn" onclick="demo('apk')">.apk 安装包</button>
+    <button class="btn" onclick="demo('android')">安卓 .apk(演示拦截)</button>
+    <button class="btn" onclick="demo('exe')">.exe(演示拦截)</button>
+    <span style="margin-left:6px">模拟系统：</span>
+    <select class="ds" id="sys" onchange="sysTip()">
+      <option value="opkg">OpenWrt 24 或更早（opkg）</option>
+      <option value="apk">OpenWrt 25 系列（apk）</option>
+    </select>
+  </div>
+
+  <div class="head">
+    <h1>Run安装器</h1>
+    <span class="ver">v2026.12.29-r10</span>
+    <a class="gh" href="https://github.com/wukongdaily/luci-app-run" target="_blank" rel="noreferrer" title="GitHub 项目主页">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="#8a93a6"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.615-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.44 0 1.77-.015 3.195-.015 3.625 0 .36.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+    </a>
+  </div>
+  <p class="desc">把文件拖进下面的框里（或点击选择），上传完成后会自动开始执行。</p>
+
+  <div class="card">
+    <h2>上传文件</h2>
+    <div class="dz" id="dz">
+      <span class="ic">↲</span>
+      <div class="m1" id="dzm">拖入文件，或点击从电脑选择</div>
+      <div class="m2">支持 .run / .sh / .ipk / .apk，最大 256 MiB · 上传完成后自动执行</div>
+      <div id="dzf"></div>
+    </div>
+    <div class="pbar" id="pt"><div class="pfill" id="pf"></div></div>
+    <div class="pmeta" id="pm"><span id="pn"></span><span id="pp">0%</span></div>
+    <div class="btns">
+      <button class="btn" onclick="openM('dl')">下载并执行 .run</button>
+      <button class="btn red" onclick="clean()">清理</button>
+    </div>
+    <div class="st"><span class="dot" id="sd"></span><span id="sx">就绪。拖入文件即可，上传完成后自动执行。</span></div>
+  </div>
+
+  <div class="card">
+    <h2>执行日志
+      <span class="lt"><span class="lc" id="cnt"></span>
+      <label><input type="checkbox" id="follow" checked> 自动跟随</label>
+      <button class="btn" style="padding:4px 12px;font-size:12px" onclick="clearLog()">清空</button></span>
+    </h2>
+    <div class="log" id="log"><span class="empty">等待执行…</span></div>
+  </div>
+  <footer>本页面为 <a href="https://github.com/wukongdaily/luci-app-run">luci-app-run</a> 的界面交互演示（模拟数据），实际运行效果以 LuCI 页面为准。</footer>
+</div>
+
+<div class="mask" id="m-tip"><div class="modal"><h3>温馨提示</h3><p class="mh" id="tip"></p><div class="mf"><button class="btn" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="hide('m-tip')">我知道了</button></div></div></div>
+<div class="mask" id="m-args"><div class="modal"><h3>脚本参数</h3><input id="argi" placeholder="例如 -q -h，留空直接回车即可执行"><div class="mh">参数将以空格分隔传给脚本</div><div class="mf"><button class="btn" onclick="cancelArgs()">取消</button><button class="btn" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="okArgs()">执行</button></div></div></div>
+<div class="mask" id="m-dl"><div class="modal"><h3>下载并执行 .run</h3><input id="url" placeholder="https://example.com/firmware.run"><div class="mh">仅支持 .run 文件的下载地址</div><div class="mf"><button class="btn" onclick="hide('m-dl')">取消</button><button class="btn" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="okDl()">确定</button></div></div></div>
+
+<script>
+'use strict';
+/* ============ 与 luci-app-run r10 一致的日志引擎 ============
+ * \r 覆盖 / ESC[2K 擦行 / ANSI 16色+粗体 / 关键词自动上色 / 贴底跟随 */
+var log=document.getElementById('log'),follow=document.getElementById('follow'),cnt=document.getElementById('cnt');
+var ANSI16=['#6b7280','#ff7b72','#6bd18a','#e3b341','#7aa2f7','#c792ea','#56b6c2','#b8c0cc','#9aa2b1','#ffa19a','#8be0a4','#f0c674','#97bdf8','#d9a8f0','#7fd4de','#e6e6e6'];
+var RE_ERR=/(error|fatal|fail(ed|ure)?s?\b|cannot|no such|not found|denied|unable to|conflict|invalid|错误|失败|无法|不存在|冲突)/i,
+    RE_WARN=/(warning|warn\b|deprecated|跳过|警告|注意)/i,
+    RE_OK=/(\bok\b|success\w*|\bdone\b|completed|finished|installed|configured|verified|\[ok\]|完成|成功|✅)/i;
+var lineBuf='',style={fg:null,bold:false},tailEl=null,lines=0;
+
+function atBottom(){return log.scrollHeight-log.scrollTop-log.clientHeight<40}
+function parse(line){
+  var st={fg:style.fg,bold:style.bold},parts=[],cur='',ansi=false;
+  function push(){if(cur){parts.push({t:cur,f:st.fg,b:st.bold});cur=''}}
+  for(var i=0;i<line.length;i++){
+    var c=line.charAt(i);
+    if(c==='\x1b'&&line.charAt(i+1)==='['){
+      var m=line.substring(i).match(/^\x1b\[([0-9;]*)([A-Za-z])/);
+      if(m){ansi=true;push();
+        if(m[2]==='m'){var cs=m[1]===''?[0]:m[1].split(';').map(Number);
+          for(var k=0;k<cs.length;k++){var x=cs[k];
+            if(x===0){st.fg=null;st.bold=false}
+            else if(x===1)st.bold=true;
+            else if(x===22)st.bold=false;
+            else if(x===39)st.fg=null;
+            else if(x>=30&&x<=37)st.fg=ANSI16[x-30];
+            else if(x>=90&&x<=97)st.fg=ANSI16[x-90+8];
+            else if(x===38&&cs[k+1]===5){st.fg=ANSI16[(cs[k+2]||0)%16];k+=2}}
+        }else if(m[2]==='K'){parts=[]}
+        i+=m[0].length-1;continue}
+    }
+    cur+=c;
+  }
+  push();return{parts:parts,style:st,ansi:ansi};
+}
+function render(line){
+  var r=parse(line),d=document.createElement('div');
+  if(!r.ansi){d.className=line.match(RE_ERR)?'tl-err':line.match(RE_WARN)?'tl-warn':line.indexOf('luci-app-run:')!==-1?'tl-dim':line.match(RE_OK)?'tl-ok':''}
+  for(var i=0;i<r.parts.length;i++){var p=r.parts[i];
+    if(p.f||p.b){var s=document.createElement('span');if(p.f)s.style.color=p.f;if(p.b)s.style.fontWeight='600';s.textContent=p.t;d.appendChild(s)}
+    else d.appendChild(document.createTextNode(p.t))}
+  style=r.style;return d;
+}
+function writeChunk(raw){
+  var stick=atBottom(),i=0;
+  if(log.firstChild&&log.firstChild.className==='empty')log.textContent='';
+  while(i<raw.length){
+    var nl=raw.indexOf('\n',i),seg;
+    if(nl===-1){lineBuf+=raw.substring(i);break}
+    seg=raw.substring(i,nl);i=nl+1;
+    if(seg.indexOf('\r')!==-1)seg=seg.substring(seg.lastIndexOf('\r')+1);
+    lineBuf+=seg;log.appendChild(render(lineBuf));lines++;lineBuf='';
+  }
+  if(!tailEl){tailEl=document.createElement('div');log.appendChild(tailEl)}
+  var t=lineBuf;if(t.indexOf('\r')!==-1)t=t.substring(t.lastIndexOf('\r')+1);
+  tailEl.textContent='';
+  var rv=render(t);while(rv.firstChild)tailEl.appendChild(rv.firstChild);
+  cnt.textContent=lines+' 行';
+  if(follow.checked&&stick)log.scrollTop=log.scrollHeight;
+}
+function writeDone(){writeChunk('\n—— 执行完成 ✅ ——\n')}
+function clearLog(){log.textContent='';var e=document.createElement('span');e.className='empty';e.textContent='等待执行…';log.appendChild(e);lineBuf='';style={fg:null,bold:false};tailEl=null;lines=0;cnt.textContent=''}
+
+/* ============ 交互：拖入 → 校验 → 上传 → 自动执行 ============ */
+var dz=document.getElementById('dz'),dzm=document.getElementById('dzm'),dzf=document.getElementById('dzf');
+var sd=document.getElementById('sd'),sx=document.getElementById('sx');
+var running=false,lastFile=null;
+function st(k,m){sd.className='dot'+(k?' '+k:'');sx.textContent=m}
+function showTip(m){document.getElementById('tip').textContent=m;document.getElementById('m-tip').classList.add('show')}
+function hide(id){document.getElementById(id).classList.remove('show')}
+function sys(){return document.getElementById('sys').value}
+function sysTip(){st('',sys()==='apk'?'当前模拟：OpenWrt 25 系列（apk 包管理）':'当前模拟：OpenWrt 24 或更早（opkg 包管理）')}
+
+dz.addEventListener('click',function(){if(running){showTip('当前有任务正在执行，请等待完成后再选择新文件。');return}demo('run')});
+['dragover','dragenter'].forEach(function(e){dz.addEventListener(e,function(ev){ev.preventDefault();dz.classList.add('drag')})});
+['dragleave','drop'].forEach(function(e){dz.addEventListener(e,function(ev){ev.preventDefault();dz.classList.remove('drag')})});
+dz.addEventListener('drop',function(ev){if(ev.dataTransfer.files.length)handle({name:ev.dataTransfer.files[0].name,size:ev.dataTransfer.files[0].size})});
+
+function demo(k){
+  var map={run:'openwrt-firmware-patch.run',sh:'install-tailscale.sh',ipk:'smartdns-1.7.8_all.ipk',apk:'luci-app-run-2026.12.29-r10.apk',exe:'photo_2026.exe',android:'com.example.game.apk'};
+  handle({name:map[k],size:2487321,android:(k==='android')});
+}
+function handle(file){
+  if(running){showTip('当前有任务正在执行，请等待完成后再选择新文件。');return}
+  var ext='.'+file.name.split('.').pop().toLowerCase();
+  if(['.run','.sh','.ipk','.apk'].indexOf(ext)===-1){
+    st('err','不支持的文件格式：'+file.name);
+    showTip('这个文件的格式（'+ext+'）不支持。\n\n只支持以下 4 种文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包');return}
+  if(file.android){
+    st('err','这是安卓手机的 .apk，不是路由器安装包');
+    showTip('这个 .apk 是给安卓手机/平板安装的应用，不是路由器的安装包。\n\n安卓和 OpenWrt 25 都用 .apk 后缀，但程序会读取文件指纹自动区分——这个文件的指纹是安卓安装包。');return}
+  if(ext==='.ipk'&&sys()==='apk'){st('err','这个 .ipk 包不适用于当前系统');showTip('你的路由器是新版本 OpenWrt（25 系列），只能安装 .apk 格式的安装包，这个 .ipk 文件装不上。\n\n请到软件作者那里下载对应系统的 .apk 包再试。');return}
+  if(ext==='.apk'&&sys()==='opkg'){st('err','这个 .apk 包不适用于当前系统');showTip('你的路由器是 OpenWrt 24 或更早版本，只能安装 .ipk 格式的安装包，这个 .apk 文件装不上。\n\n请到软件作者那里下载对应系统的 .ipk 包再试。');return}
+  upload(file.name,file.size,ext);
+}
+function upload(name,size,ext){
+  dzm.textContent='正在上传…';dzf.textContent='';dz.classList.remove('has-file');
+  var pt=document.getElementById('pt'),pf=document.getElementById('pf'),pm=document.getElementById('pm');
+  pt.style.display=pm.style.display='block';document.getElementById('pn').textContent=name;
+  var v=0;st('','正在上传 '+name+'：0%');
+  var t=setInterval(function(){
+    v=Math.min(100,v+7+Math.random()*16);pf.style.width=v+'%';
+    document.getElementById('pp').textContent=Math.floor(v)+'%';
+    st('','正在上传 '+name+'：'+Math.floor(v)+'%');
+    if(v>=100){clearInterval(t);setTimeout(function(){pt.style.display=pm.style.display='none';done(name,size,ext)},400)}
+  },110);
+}
+function done(name,size,ext){
+  dz.classList.add('has-file');lastFile=name;
+  dzm.textContent='上传完成，准备自动执行';
+  dzf.innerHTML='<span class="chip">'+name+' <span class="t">'+(size/1048576).toFixed(1)+' MiB · '+ext+'</span></span>';
+  st('ok','上传完成：'+name);
+  if(ext==='.sh'){setTimeout(function(){document.getElementById('m-args').classList.add('show');document.getElementById('argi').focus()},250)}
+  else run(name,ext,'');
+}
+function okArgs(){hide('m-args');run(lastFile,'.sh',document.getElementById('argi').value)}
+function cancelArgs(){hide('m-args');dzm.textContent='文件已上传，可重试执行';st('','已取消执行。可重新拖入或点「下载并执行」旁区域重试。')}
+function okDl(){var u=document.getElementById('url').value.trim();if(!/\.run($|\?)/i.test(u)){showTip('这个链接看起来不是 .run 文件，请输入以 .run 结尾的下载地址。');return}hide('m-dl');clearLog();running=true;st('run','下载并执行中…');stream('wget')}
+function run(name,ext,args){clearLog();running=true;st('run','安装器正在运行…');
+  writeChunk('luci-app-run: started 2026-12-29 21:30:00\n');
+  writeChunk('luci-app-run: '+(ext==='.ipk'||ext==='.apk'?'installing package /tmp/luci-app-run/uploads/x/':'executing /tmp/luci-app-run/uploads/x/')+name+(args?' '+args:'')+'\n\n');
+  stream(ext==='.ipk'||ext==='.apk'?'pkg':'script');}
+function clean(){running=false;dz.classList.remove('has-file');dzf.textContent='';dzm.textContent='拖入文件，或点击从电脑选择';clearLog();st('ok','临时文件与日志已清理。')}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){hide('m-tip');hide('m-args');hide('m-dl')}});
+
+/* ============ 模拟日志流（带 ANSI 彩色 + \r 进度条） ============ */
+var tm=null;
+function prog(p){var b='######'.repeat(Math.max(1,Math.floor(p/4)));return '\r  '+('  '+p).slice(-3)+'% |'+b+'| '+(p<100?'|'.repeat(40-Math.floor(p/4)):'|')+' ~'+(30-Math.floor(p*0.3))+'s  '+Math.floor(p*4)+'K'}
+function stream(kind){
+  var L=[],i=0;
+  if(kind==='wget'){L.push('Connecting to downloads.example.com [1.2.3.4]:443...\nconnected.\n');for(var p=0;p<=100;p+=4)L.push(prog(p));L.push('\nsaved\nverifying sha256 ... \x1b[32mOK\x1b[0m\nupgrading firmware ...\n\x1b[1;32mupgrade finished, rebooting in 5s\x1b[0m\n');}
+  else if(kind==='pkg'){L.push('Downloading package dependency list ...\n');for(var q=0;q<=100;q+=5)L.push(prog(q));L.push('\n\x1b[32m[OK]\x1b[0m Configuring smartdns ...\nWARNING: deprecated option "old_style" found\n');L.push('\x1b[31m * satisfy_dependencies_for: Cannot satisfy dependency libopenssl-conf\x1b[0m\n');L.push('auto retry with mirror 2 ...\n\x1b[32mpackage installed successfully.\x1b[0m\n');}
+  else{L.push('[step 1/3] checking arch ... \x1b[32mok\x1b[0m\n');for(var r=0;r<=100;r+=5)L.push(prog(r));L.push('\n[step 2/3] patching configs\nwriting /etc/config/ddns ... done\n');L.push('\x1b[33mwarning: backup file not found, skipping restore\x1b[0m\n');L.push('[step 3/3] restart services\n\x1b[1;32mall done\x1b[0m\n');}
+  if(tm)clearInterval(tm);
+  tm=setInterval(function(){
+    if(i>=L.length){clearInterval(tm);tm=null;writeDone();running=false;st('ok','执行完毕，已自动清理临时文件。');return}
+    var n=1+Math.floor(Math.random()*3);for(var k=0;k<n&&i<L.length;k++,i++)writeChunk(L[i]);
+  },40);
+}
+</script>
+</body>
+</html>
