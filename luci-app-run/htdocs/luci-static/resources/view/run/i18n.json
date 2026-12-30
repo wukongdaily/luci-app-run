@@ -66,7 +66,20 @@
 		"download_cancelled": "下载已取消。",
 		"cancel_download": "取消下载",
 		"err_busy": "上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。",
-		"err_busy_short": "有任务正在执行，无法开始下载"
+		"err_busy_short": "有任务正在执行，无法开始下载",
+		"err_missing_file": "没有选中文件，请重新拖入。",
+		"err_toobig": "文件超过 256 MB，这个工具传不了这么大的文件。\n\n建议先在电脑上拆分，或直接使用「从网络下载」。",
+		"err_fmt": "这种文件类型不支持，只支持 .run / .sh / .ipk / .apk / .zip。",
+		"err_tmp": "路由器临时空间（/tmp）不足或不可写。\n\n重启路由器后再试；若仍失败，先清理一些大文件占用的空间。",
+		"err_expired": "任务已过期（常见于路由器刚重启过），重新操作一次即可。",
+		"err_upload": "上传数据异常，请重新拖入文件再试。",
+		"err_empty": "收到的文件是空的，请确认文件本身有内容，重新拖入。",
+		"err_mismatch": "上传不完整（网络波动时常见），请重新拖入文件再试。",
+		"err_nourl": "下载地址是空的，请先输入地址。",
+		"err_noexec": "这个文件没法直接执行。\n\n如果它是脚本，请确认是标准 Linux shell 脚本（不是 Windows 的 .bat / .exe）。",
+		"err_busy_clean": "任务正在执行中，暂时不能清理。\n\n等它跑完再点，或刷新页面后重试。",
+		"err_internal": "程序内部通信异常，请刷新页面重试。",
+		"fail_marker": "—— 执行失败 ❌（退出码 %s）——"
 	},
 	"en": {
 		"title": "Run Installer",
@@ -135,6 +148,19 @@
 		"download_cancelled": "Download cancelled.",
 		"cancel_download": "Cancel download",
 		"err_busy": "A previous task is still running.\n\nWait for it to finish, or click \"Clean up\" on the right to end it first.",
-		"err_busy_short": "Another task is running; download unavailable"
+		"err_busy_short": "Another task is running; download unavailable",
+		"err_missing_file": "No file was selected. Please drop a file again.",
+		"err_toobig": "The file is larger than 256 MB and cannot be uploaded.\n\nSplit it on your computer, or use \"Download from the web\" instead.",
+		"err_fmt": "This file type is not supported. Only .run / .sh / .ipk / .apk / .zip work.",
+		"err_tmp": "Router temp space (/tmp) is full or not writable.\n\nReboot the router and retry, or free some space first.",
+		"err_expired": "The task expired (usually after a router reboot). Just try again.",
+		"err_upload": "Upload data error. Please drop the file again.",
+		"err_empty": "The uploaded file is empty. Please check the file and retry.",
+		"err_mismatch": "Upload incomplete (common on unstable networks). Please drop the file again.",
+		"err_nourl": "The download URL is empty. Please enter an address first.",
+		"err_noexec": "This file cannot be executed.\n\nIf it is a script, make sure it is a standard Linux shell script (not a Windows .bat / .exe).",
+		"err_busy_clean": "A task is running, so cleanup is unavailable now.\n\nWait for it to finish, or refresh the page.",
+		"err_internal": "Internal communication error. Please refresh the page and retry.",
+		"fail_marker": "—— Failed ❌ (exit code %s) ——"
 	}
 }

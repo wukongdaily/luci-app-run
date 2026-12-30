@@ -115,6 +115,19 @@ function getDefaultText(key) {
 		'download_failed_short': '下载失败。',
 		'download_cancelled': '下载已取消。',
 		'err_busy_short': '有任务正在执行，无法开始下载',
+		'err_missing_file': '没有选中文件，请重新拖入。',
+		'err_toobig': '文件超过 256 MB，这个工具传不了这么大的文件。\n\n建议先在电脑上拆分，或直接使用「从网络下载」。',
+		'err_fmt': '这种文件类型不支持，只支持 .run / .sh / .ipk / .apk / .zip。',
+		'err_tmp': '路由器临时空间（/tmp）不足或不可写。\n\n重启路由器后再试；若仍失败，先清理一些大文件占用的空间。',
+		'err_expired': '任务已过期（常见于路由器刚重启过），重新操作一次即可。',
+		'err_upload': '上传数据异常，请重新拖入文件再试。',
+		'err_empty': '收到的文件是空的，请确认文件本身有内容，重新拖入。',
+		'err_mismatch': '上传不完整（网络波动时常见），请重新拖入文件再试。',
+		'err_nourl': '下载地址是空的，请先输入地址。',
+		'err_noexec': '这个文件没法直接执行。\n\n如果它是脚本，请确认是标准 Linux shell 脚本（不是 Windows 的 .bat / .exe）。',
+		'err_busy_clean': '任务正在执行中，暂时不能清理。\n\n等它跑完再点，或刷新页面后重试。',
+		'err_internal': '程序内部通信异常，请刷新页面重试。',
+		'fail_marker': '—— 执行失败 ❌（退出码 %s）——',
 		'cancel_download': '取消下载',
 		'err_busy': '上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。',
 		'download_url': '请输入 .run / .zip / .ipk / .apk 文件的下载地址',
@@ -415,6 +428,39 @@ function classifyPlainLine(line) {
 	return '';
 }
 
+var ERROR_I18N = {
+	'Missing filename': 'err_missing_file',
+	'File is larger than 256 MiB': 'err_toobig',
+	'Only .run, .sh, .ipk, .apk and .zip files are accepted': 'err_fmt',
+	'Only .run, .zip, .ipk and .apk files are supported for download': 'only_run',
+	'Unable to create upload directory': 'err_tmp',
+	'Unable to create upload file': 'err_tmp',
+	'Unable to create run directory': 'err_tmp',
+	'Unable to create download directory': 'err_tmp',
+	'Unable to chmod uploaded file': 'err_tmp',
+	'Invalid upload id': 'err_expired',
+	'Unknown upload id': 'err_expired',
+	'Invalid id': 'err_expired',
+	'Unknown download id': 'err_expired',
+	'Missing chunk data': 'err_upload',
+	'Unable to decode upload chunk': 'err_upload',
+	'Uploaded file is empty': 'err_empty',
+	'Upload size mismatch': 'err_mismatch',
+	'Missing URL': 'err_nourl',
+	'Another installer is already running': 'err_busy',
+	'Uploaded file is not executable. Please check file permissions.': 'err_noexec',
+	'Cannot clean up while installer is running': 'err_busy_clean',
+	'Unknown method': 'err_internal'
+};
+
+function friendlyError(msg) {
+	if (!msg)
+		return _('err_internal');
+	if (ERROR_I18N[msg])
+		return _(ERROR_I18N[msg]);
+	return _('操作失败：%s', msg).replace('%s', msg);
+}
+
 function showTipModal(message) {
 	ui.showModal(_('tip_title'), [
 		E('p', { style: 'margin:4px 0 18px;line-height:1.75;white-space:pre-line' }, [message]),
@@ -597,7 +643,7 @@ return view.extend({
 					stText.textContent = _('clean_done');
 				}).catch(function (err) {
 					stDot.className = 'run-dot error';
-					ui.addNotification(null, E('p', [err.message || err]), 'danger');
+					ui.addNotification(null, E('p', [friendlyError(err.message || String(err))]), 'danger');
 				});
 			}
 		}, _('clean_up'));
@@ -869,7 +915,7 @@ return view.extend({
 			els.stDot.className = 'run-dot error';
 			els.stText.textContent = _('upload_failed');
 			if (err && err.message)
-				ui.addNotification(null, E('p', [err.message]), 'danger');
+				ui.addNotification(null, E('p', [friendlyError(err.message)]), 'danger');
 		});
 	},
 
@@ -996,7 +1042,7 @@ return view.extend({
 				showTipModal(_('err_busy'));
 				return;
 			}
-			ui.addNotification(null, E('p', [err.message || err]), 'danger');
+			ui.addNotification(null, E('p', [friendlyError(err.message || String(err))]), 'danger');
 		});
 	},
 
@@ -1093,7 +1139,7 @@ return view.extend({
 			}
 			els.stText.textContent = _('download_failed_short');
 			if (err && err.message)
-				ui.addNotification(null, E('p', [err.message]), 'danger');
+				ui.addNotification(null, E('p', [friendlyError(err.message)]), 'danger');
 		});
 	},
 
@@ -1236,6 +1282,7 @@ return view.extend({
 		this.logStyle = { fg: null, bg: null, bold: false, ul: false, rev: false };
 		this.logTailEl = null;
 		this.logLines = 0;
+		this.lastExit = null;
 	},
 
 	isLogAtBottom: function (log) {
@@ -1285,6 +1332,9 @@ return view.extend({
 		var stick = this.isLogAtBottom(log);
 		var buf = this.logLineBuf;
 		var i = 0;
+		var em = raw.match(/exited with status (\d+)/);
+		if (em)
+			this.lastExit = em[1];
 
 		if (log.firstChild && log.firstChild.classList &&
 				log.firstChild.classList.contains('log-empty'))
@@ -1353,6 +1403,9 @@ return view.extend({
 
 			if (res.data)
 				self.appendLogData(els.log, els.logCount, els.follow, res.data);
+			else if (res.offset === self.logOffset && !res.running && self.prevRunning) {
+				/* no new data; fall through to finish handling below */
+			}
 
 			self.logOffset = res.offset || self.logOffset;
 
@@ -1365,8 +1418,11 @@ return view.extend({
 				self.prevRunning = false;
 				self.active = false;
 				self.stopTimer();
-				self.appendLogData(els.log, els.logCount, els.follow,
-					'\n' + _('done_marker') + '\n');
+				var marker = (!self.lastExit || self.lastExit === '0')
+					? _('done_marker')
+					: _('fail_marker', self.lastExit);
+				self.appendLogData(els.log, els.logCount, els.follow, '\n' + marker + '\n');
+				self.lastExit = null;
 
 				if (self.autoCleanType) {
 					self.autoCleanType = null;
