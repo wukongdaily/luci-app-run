@@ -31,6 +31,80 @@ EOS
     return 0
 }
 
+# Extract a .zip archive into $2 (returns non-zero on failure)
+extract_zip() {
+    local src="$1" dest="$2"
+    mkdir -p "$dest" || return 1
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -o -q "$src" -d "$dest"
+    elif command -v bsdtar >/dev/null 2>&1; then
+        bsdtar -xf "$src" -C "$dest"
+    elif command -v busybox >/dev/null 2>&1 && busybox unzip -v >/dev/null 2>&1; then
+        busybox unzip -o -q "$src" -d "$dest"
+    else
+        printf 'luci-app-run: error: no unzip tool found on this system\n'
+        return 1
+    fi
+}
+
+# Install every .ipk/.apk found under $1 sequentially; logs a summary.
+# Returns 0 only when packages were found and none failed/were skipped.
+install_packages_in() {
+    local dir="$1"
+    local total=0 ok=0 failed=0 skipped=0 pkg ext rc magic
+
+    while IFS= read -r pkg; do
+        [ -n "$pkg" ] || continue
+        case "$pkg" in
+            *.ipk) ext="ipk" ;;
+            *.apk) ext="apk" ;;
+            *) continue ;;
+        esac
+        total=$((total + 1))
+        printf '\n--- [%s] %s ---\n' "$ext" "$(basename "$pkg")"
+        rc=0
+        if [ "$ext" = "ipk" ]; then
+            if ! command -v opkg >/dev/null 2>&1; then
+                printf 'luci-app-run: skip %s (this system uses apk, not opkg)\n' "$(basename "$pkg")"
+                skipped=$((skipped + 1))
+                continue
+            fi
+            PATH="$SHIM_DIR:$PATH" opkg install "$pkg"
+            rc=$?
+        else
+            magic="$(head -c 4 "$pkg" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')"
+            case "$magic" in
+                504b*)
+                    printf 'luci-app-run: skip %s (looks like an Android app, not a router package)\n' "$(basename "$pkg")"
+                    skipped=$((skipped + 1))
+                    continue
+                    ;;
+            esac
+            if ! command -v apk >/dev/null 2>&1; then
+                printf 'luci-app-run: skip %s (this system uses opkg, not apk)\n' "$(basename "$pkg")"
+                skipped=$((skipped + 1))
+                continue
+            fi
+            PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted "$pkg"
+            rc=$?
+        fi
+        if [ "$rc" -eq 0 ]; then
+            ok=$((ok + 1))
+        else
+            failed=$((failed + 1))
+        fi
+    done <<EOF
+$(find "$dir" -type f \( -name "*.ipk" -o -name "*.apk" \) 2>/dev/null | sort)
+EOF
+
+    printf '\nluci-app-run: archive summary: total=%s ok=%s failed=%s skipped=%s\n' "$total" "$ok" "$failed" "$skipped"
+    if [ "$total" -eq 0 ]; then
+        printf 'luci-app-run: warning: no .ipk/.apk packages found inside the archive\n'
+        return 1
+    fi
+    [ "$failed" -eq 0 ] && [ "$skipped" -eq 0 ]
+}
+
 reply() {
     printf '%s\n' "$1"
 }
@@ -179,8 +253,8 @@ upload_start() {
     local clean id token dir file
     clean="$(sanitize_name "$filename")"
     case "$clean" in
-        *.run|*.sh|*.ipk|*.apk) ;;
-        *) json_error "Only .run, .sh, .ipk and .apk files are accepted"; return ;;
+        *.run|*.sh|*.ipk|*.apk|*.zip) ;;
+        *) json_error "Only .run, .sh, .ipk, .apk and .zip files are accepted"; return ;;
     esac
     
     id="$(date +%s)_$$"
@@ -274,8 +348,8 @@ download_run() {
     filename="${filename%%\?*}"
     
     case "$filename" in
-        *.run) ;;
-        *) json_error "Only .run files are supported for download"; return ;;
+        *.run|*.zip) ;;
+        *) json_error "Only .run and .zip files are supported for download"; return ;;
     esac
     
     read_state
@@ -320,12 +394,26 @@ download_run() {
         fi
         
         printf '\nluci-app-run: download completed at %s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
-        printf '\nluci-app-run: executing %s\n\n' "$file"
         
-        chmod 700 "$file" 2>/dev/null || true
-        
-        PATH="$SHIM_DIR:$PATH" "$file"
-        rc=$?
+        case "$filename" in
+            *.zip)
+                printf '\nluci-app-run: extracting zip package\n\n'
+                if extract_zip "$file" "$dir/unpacked"; then
+                    install_packages_in "$dir/unpacked"
+                    rc=$?
+                else
+                    rc=1
+                fi
+                ;;
+            *)
+                printf '\nluci-app-run: executing %s\n\n' "$file"
+                
+                chmod 700 "$file" 2>/dev/null || true
+                
+                PATH="$SHIM_DIR:$PATH" "$file"
+                rc=$?
+                ;;
+        esac
         printf '\nluci-app-run: exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
         exit "$rc"
     ) > "$log" 2>&1 &
@@ -407,6 +495,21 @@ run_installer() {
                 PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted "$file"
                 rc=$?
                 printf '\nluci-app-run: apk exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
+                exit "$rc"
+            ) > "$log" 2>&1 &
+            ;;
+        *.zip)
+            (
+                cd "$work" || exit 1
+                printf 'luci-app-run: started %s\n' "$now"
+                printf 'luci-app-run: extracting zip package %s\n\n' "$file"
+                if extract_zip "$file" "$work/unpacked"; then
+                    install_packages_in "$work/unpacked"
+                    rc=$?
+                else
+                    rc=1
+                fi
+                printf '\nluci-app-run: exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
             ) > "$log" 2>&1 &
             ;;

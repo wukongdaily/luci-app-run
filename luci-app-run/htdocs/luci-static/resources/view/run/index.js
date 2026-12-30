@@ -63,7 +63,7 @@ function getDefaultText(key) {
 		'title': 'Run安装器',
 		'desc': '把文件拖进下面的框里（或点击选择），上传完成后会自动开始执行。',
 		'drop_tip': '拖入文件，或点击从电脑选择',
-		'drop_sub': '支持 .run / .sh / .ipk / .apk，最大 256 MiB · 上传完成后自动执行',
+		'drop_sub': '支持 .run / .sh / .ipk / .apk / .zip，最大 256 MiB · 上传完成后自动执行',
 		'drop_uploading': '正在上传…',
 		'drop_done': '上传完成，准备自动执行',
 		'drop_uploaded_idle': '文件已上传，可重试执行',
@@ -77,7 +77,7 @@ function getDefaultText(key) {
 		'clear_log': '清空',
 		'ready': '就绪。拖入文件即可，上传完成后自动执行。',
 		'clean_done': '临时文件与日志已清理。',
-		'unsupported_fmt': '这个文件的格式（%s）不支持。\n\n只支持以下 4 种文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包',
+		'unsupported_fmt': '这个文件的格式（%s）不支持。\n\n只支持以下 4 种文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包\n· .zip —— 安装包合集压缩包（自动逐个装里面的 .ipk/.apk）',
 		'unsupported_short': '不支持的文件格式：%s',
 		'no_extension': '无扩展名',
 		'err_short_ipk': '这个 .ipk 包不适用于当前系统',
@@ -109,10 +109,10 @@ function getDefaultText(key) {
 		'confirm': '执行',
 		'auto_cleaned': '执行完毕，已自动清理临时文件。',
 		'download_run': '下载并执行 .run',
-		'download_url': '请输入 .run 文件的下载地址',
-		'download_note': '仅支持 .run 文件的下载地址，例如 https://example.com/firmware.run',
+		'download_url': '请输入 .run 或 .zip 文件的下载地址',
+		'download_note': '支持 .run 脚本或 .zip 安装包合集，例如 https://example.com/packages.zip',
 		'downloading': '正在下载...',
-		'only_run': '这个链接看起来不是 .run 文件，请输入以 .run 结尾的下载地址。',
+		'only_run': '这个链接看起来不是 .run 或 .zip 文件，请输入以 .run 或 .zip 结尾的下载地址。',
 		'done_marker': '—— 执行完成 ✅ ——',
 		'gh_home': 'GitHub 项目主页'
 	};
@@ -235,7 +235,7 @@ function formatBytes(size) {
 }
 
 function fileExt(name) {
-	var m = name.match(/\.(run|sh|ipk|apk)$/i);
+	var m = name.match(/\.(run|sh|ipk|apk|zip)$/i);
 	return m ? m[0].toLowerCase() : null;
 }
 
@@ -580,7 +580,7 @@ return view.extend({
 				self.showInputModal(_('download_run'), _('download_url'), _('download_note'), function (value) {
 					var url = value.trim();
 					var filename = url.split('/').pop().split('?')[0];
-					if (!filename.match(/\.run($|\?)/i)) {
+					if (!filename.match(/\.(run|zip)($|\?)/i)) {
 						showTipModal(_('only_run'));
 						return;
 					}
@@ -921,7 +921,7 @@ return view.extend({
 			self.prevRunning = true;
 			els.dzMain.textContent = _('running');
 			els.stDot.className = 'run-dot running';
-			if (self.currentFileType === '.sh' || self.currentFileType === '.run')
+			if (self.currentFileType === '.sh' || self.currentFileType === '.run' || self.currentFileType === '.zip')
 				self.autoCleanType = self.currentFileType;
 			els.stText.textContent = _('started', res.pid);
 			self.startTimer();
