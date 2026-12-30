@@ -64,7 +64,9 @@
 		"download_done_run": "下载完成，开始执行…",
 		"download_failed_short": "下载失败。",
 		"download_cancelled": "下载已取消。",
-		"cancel_download": "取消下载"
+		"cancel_download": "取消下载",
+		"err_busy": "上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。",
+		"err_busy_short": "有任务正在执行，无法开始下载"
 	},
 	"en": {
 		"title": "Run Installer",
@@ -131,6 +133,8 @@
 		"download_done_run": "Download complete, running now…",
 		"download_failed_short": "Download failed.",
 		"download_cancelled": "Download cancelled.",
-		"cancel_download": "Cancel download"
+		"cancel_download": "Cancel download",
+		"err_busy": "A previous task is still running.\n\nWait for it to finish, or click \"Clean up\" on the right to end it first.",
+		"err_busy_short": "Another task is running; download unavailable"
 	}
 }

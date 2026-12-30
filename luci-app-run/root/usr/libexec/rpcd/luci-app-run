@@ -209,23 +209,23 @@ is_running() {
     
     [ -d "/proc/$pid" ] || return 1
     
+    # zombies are dead for our purposes
+    if [ -r "/proc/$pid/status" ]; then
+        grep -q "^State:[[:space:]]*Z" "/proc/$pid/status" 2>/dev/null && return 1
+    fi
+    
     local cmdline
     cmdline="$(cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ')"
+    [ -n "$cmdline" ] || return 1
     
+    # Strict match only: the process must reference our own session paths.
+    # The old loose ".sh /.run" fallback caused false "already running"
+    # blocks after self-upgrade, because recycled PIDs often belong to
+    # hotplug scripts like `.../foo.sh bar`.
     echo "$cmdline" | grep -q "luci-app-run" && return 0
-    
-    # Check for .run files (must be followed by space or end of string)
-    case "$cmdline" in
-        *".run "*) return 0 ;;
-        *".run") return 0 ;;
-    esac
-    
-    # Check for .sh files (must be followed by space or end of string)
-    case "$cmdline" in
-        *".sh "*) return 0 ;;
-        *".sh") return 0 ;;
-    esac
-    
+    if [ -n "$FILE" ]; then
+        echo "$cmdline" | grep -qF "$FILE" && return 0
+    fi
     return 1
 }
 

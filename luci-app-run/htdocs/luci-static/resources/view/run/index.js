@@ -114,7 +114,9 @@ function getDefaultText(key) {
 		'download_done_run': '下载完成，开始执行…',
 		'download_failed_short': '下载失败。',
 		'download_cancelled': '下载已取消。',
+		'err_busy_short': '有任务正在执行，无法开始下载',
 		'cancel_download': '取消下载',
+		'err_busy': '上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。',
 		'download_url': '请输入 .run 或 .zip 文件的下载地址',
 		'download_note': '支持 .run 脚本或 .zip 安装包合集，例如 https://example.com/packages.zip',
 		'downloading': '正在下载...',
@@ -990,6 +992,10 @@ return view.extend({
 			self.active = false;
 			self.showRetry();
 			els.stDot.className = 'run-dot error';
+			if (err && err.message === 'Another installer is already running') {
+				showTipModal(_('err_busy'));
+				return;
+			}
 			ui.addNotification(null, E('p', [err.message || err]), 'danger');
 		});
 	},
@@ -1080,6 +1086,11 @@ return view.extend({
 			els.progress.style.display = 'none';
 			els.progressFill.style.opacity = '1';
 			els.stDot.className = 'run-dot error';
+			if (err && err.message === 'Another installer is already running') {
+				els.stText.textContent = _('err_busy_short');
+				showTipModal(_('err_busy'));
+				return;
+			}
 			els.stText.textContent = _('download_failed_short');
 			if (err && err.message)
 				ui.addNotification(null, E('p', [err.message]), 'danger');
