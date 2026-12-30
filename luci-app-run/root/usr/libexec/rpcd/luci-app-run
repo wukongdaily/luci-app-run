@@ -378,8 +378,8 @@ download_run() {
     filename="${filename%%\?*}"
     
     case "$filename" in
-        *.run|*.zip) ;;
-        *) json_error "Only .run and .zip files are supported for download"; return ;;
+        *.run|*.zip|*.ipk|*.apk) ;;
+        *) json_error "Only .run, .zip, .ipk and .apk files are supported for download"; return ;;
     esac
     
     read_state
@@ -473,8 +473,8 @@ download_start() {
     filename="${url##*/}"
     filename="${filename%%\?*}"
     case "$filename" in
-        *.run|*.zip) ;;
-        *) json_error "Only .run and .zip files are supported for download"; return ;;
+        *.run|*.zip|*.ipk|*.apk) ;;
+        *) json_error "Only .run, .zip, .ipk and .apk files are supported for download"; return ;;
     esac
 
     read_state

@@ -108,7 +108,7 @@ function getDefaultText(key) {
 		'cancel': '取消',
 		'confirm': '执行',
 		'auto_cleaned': '执行完毕，已自动清理临时文件。',
-		'download_run': '从网络下载 .run / .zip',
+		'download_run': '从网络下载 .run / .zip / .ipk / .apk',
 		'download_starting': '正在发起下载…',
 		'downloading_pct': '正在下载 %s：%s',
 		'download_done_run': '下载完成，开始执行…',
@@ -117,10 +117,10 @@ function getDefaultText(key) {
 		'err_busy_short': '有任务正在执行，无法开始下载',
 		'cancel_download': '取消下载',
 		'err_busy': '上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。',
-		'download_url': '请输入 .run 或 .zip 文件的下载地址',
-		'download_note': '支持 .run 脚本或 .zip 安装包合集，例如 https://example.com/packages.zip',
+		'download_url': '请输入 .run / .zip / .ipk / .apk 文件的下载地址',
+		'download_note': '支持 .run 脚本、.zip 安装包合集、单个 .ipk / .apk 包',
 		'downloading': '正在下载...',
-		'only_run': '这个链接看起来不是 .run 或 .zip 文件，请输入以 .run 或 .zip 结尾的下载地址。',
+		'only_run': '这个链接结尾不是 .run / .zip / .ipk / .apk，请检查下载地址。',
 		'copy_log': '复制',
 		'copied': '已复制 ✓',
 		'gh_slow_hint': '检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n建议使用加速前缀下载（自动拼接 https://gh-proxy.com/）。',
@@ -622,7 +622,7 @@ return view.extend({
 				self.showInputModal(_('download_run'), _('download_url'), _('download_note'), function (value) {
 					var url = value.trim();
 					var filename = url.split('/').pop().split('?')[0];
-					if (!filename.match(/\.(run|zip)($|\?)/i)) {
+					if (!filename.match(/\.(run|zip|ipk|apk)($|\?)/i)) {
 						showTipModal(_('only_run'));
 						return;
 					}
