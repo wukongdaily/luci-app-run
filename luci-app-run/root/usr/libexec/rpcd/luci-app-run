@@ -61,6 +61,26 @@ extract_zip() {
 
 # Install every .ipk/.apk found under $1 sequentially; logs a summary.
 # Returns 0 only when packages were found and none failed/were skipped.
+# 复核层:apk 事务可能因收尾告警(脚本、索引、锁)返回非 0 但包已真实写入。
+# 从文件名反推 名称+版本 对,要求 /lib/apk/db/installed 中 P: 与 V: 精确命中才判成功。
+apk_verify_installed() {
+    _f="$1"
+    [ -r /lib/apk/db/installed ] || return 1
+    _n=$(basename "$_f"); _n="${_n%.apk}"
+    while :; do
+        _ver=$(printf '%s' "$_n" | sed -n 's/-\([0-9][^-]*\)$/\1/p')
+        [ -n "$_ver" ] || break
+        _name="${_n%-$_ver}"
+        [ -n "$_name" ] || break
+        if grep -A1 "^P:$_name$" /lib/apk/db/installed 2>/dev/null | grep -qx "V:$_ver"; then
+            printf '%s' "$_name"
+            return 0
+        fi
+        _n="$_name"
+    done
+    return 1
+}
+
 install_packages_in() {
     local dir="$1"
     local total=0 ok=0 failed=0 skipped=0 pkg ext rc magic
@@ -108,6 +128,10 @@ install_packages_in() {
             fi
             PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite --force-missing-repositories "$pkg"
             rc=$?
+            if [ "$rc" -ne 0 ] && apk_verify_installed "$pkg" >/dev/null 2>&1; then
+                printf 'luci-app-run: %s verified in installed DB (apk rc=%s 纠正为成功)\n' "$(basename "$pkg")" "$rc"
+                rc=0
+            fi
         fi
         if [ "$rc" -eq 0 ]; then
             ok=$((ok + 1))
@@ -642,6 +666,12 @@ run_installer() {
                 printf 'luci-app-run: installing apk package %s\n\n' "$file"
                 PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite --force-missing-repositories "$file"
                 rc=$?
+                if [ "$rc" -ne 0 ]; then
+                    if _v=$(apk_verify_installed "$file"); then
+                        printf '\nluci-app-run: verified: %s already in installed DB (apk rc=%s 为收尾告警, 纠正为成功)\n' "$_v" "$rc"
+                        rc=0
+                    fi
+                fi
                 printf '\nluci-app-run: apk exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
             ) > "$log" 2>&1 &
