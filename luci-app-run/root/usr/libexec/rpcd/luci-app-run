@@ -106,7 +106,7 @@ install_packages_in() {
                 skipped=$((skipped + 1))
                 continue
             fi
-            PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite "$pkg"
+            PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite --force-missing-repositories "$pkg"
             rc=$?
         fi
         if [ "$rc" -eq 0 ]; then
@@ -640,7 +640,7 @@ run_installer() {
                 cd "$work" || exit 1
                 printf 'luci-app-run: started %s\n' "$now"
                 printf 'luci-app-run: installing apk package %s\n\n' "$file"
-                PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite "$file"
+                PATH="$SHIM_DIR:$PATH" apk add --allow-untrusted --force-overwrite --force-missing-repositories "$file"
                 rc=$?
                 printf '\nluci-app-run: apk exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"

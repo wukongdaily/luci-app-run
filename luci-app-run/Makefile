@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-run
 # 日期制版本号：构建即发布，用户凭日期即可判断新旧
 PKG_VERSION:=$(shell date -u +%Y.%m.%d)
-PKG_RELEASE:=19
+PKG_RELEASE:=22
 
 LUCI_TITLE:=LuCI support for running installers and packages
 LUCI_DESCRIPTION:=Upload and execute .run, .sh, .ipk and .apk files from LuCI.
@@ -20,11 +20,12 @@ endef
 define Package/luci-app-run/postinst
 #!/bin/sh
 echo "$(PKG_VERSION)-r$(PKG_RELEASE)" > /tmp/luci-app-run.version
-# 自升级场景:rpcd 重启会杀掉正在执行 apk add 的自己,必须脱离进程组延后执行
+# 自升级关键竞态:rpcd 是本次 apk/opkg 事务的祖先进程,立刻重启会击毙还在收尾的
+# 安装事务(表现为"执行失败")。脱离会话 + 延迟 3 秒,等日志写完、事务提交完再重启。
 if command -v setsid >/dev/null 2>&1; then
-    (setsid /etc/init.d/rpcd restart >/dev/null 2>&1 &) 
+    (setsid sh -c 'sleep 3; /etc/init.d/rpcd restart >/dev/null 2>&1' >/dev/null 2>&1 &)
 else
-    /etc/init.d/rpcd restart >/dev/null 2>&1 || true
+    (sleep 3; /etc/init.d/rpcd restart >/dev/null 2>&1) >/dev/null 2>&1 &
 fi
 exit 0
 endef
