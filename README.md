@@ -1,17 +1,48 @@
-# luci-app-run
+# luci-app-run · 软件安装器
 
-`luci-app-run` 是一个轻量级的 OpenWrt LuCI 应用，用于上传并运行脚本和安装包。
+`luci-app-run`（界面名称：**软件安装器**）是一个轻量级的 OpenWrt LuCI 应用，把"上传一个文件 → 自动安装/执行"变成拖一下的事，专为不熟悉命令行的路由器用户设计。
 
-<img width="1920" height="500" alt="121" src="https://github.com/user-attachments/assets/ba7653ef-7414-45d3-973b-31e2c1ab6396" />
+<img width="1920" height="500" alt="软件安装器横幅" src="https://github.com/user-attachments/assets/ba7653ef-7414-45d3-973b-31e2c1ab6396" />
 
-它支持用户上传 `.run`、`.sh`、`.ipk` 和 `.apk` 文件，将其保存到 `/tmp/luci-app-run` 目录，并根据文件类型执行相应的操作：
-- `.run` 和 `.sh` 文件：赋予可执行权限后直接运行
-- `.ipk` 文件：使用 opkg 包管理器安装（适用于 OpenWrt 24.10 及以下版本）
-- `.apk` 文件：使用 apk 包管理器安装（适用于 OpenWrt 25.12 及以上版本）
+🖥️ **在线界面演示（可交互，模拟数据）：<https://wukongdaily.github.io/luci-app-run/>**
 
-执行日志会实时返回到 LuCI 页面。
+## 支持的文件
 
-对于较大文件的上传，采用独立的 CGI 接口 `/cgi-bin/luci-app-run-upload` 进行一次性令牌验证的二进制上传，避免使用 base64-over-ubus 分块传输，从而获得接近原生 HTTP 的上传速度。
+| 文件 | 行为 |
+|---|---|
+| `.run` / `.sh` | 赋权后直接执行；`.sh` 执行前可填参数 |
+| `.ipk` | 交给 opkg 安装（OpenWrt 24.10 及更早） |
+| `.apk` | 交给 apk 安装（OpenWrt 25.x）；自动识别并拦截安卓 APK |
+| `.zip` | 安装包合集：解压后逐个安装里面的 `.ipk` / `.apk`，给出汇总 |
+
+## 特性一览
+
+- **拖入即装**：拖拽 / 点击选择文件，上传完自动执行；大文件走独立 CGI 二进制上传接口（`/cgi-bin/luci-app-run-upload`，一次性令牌验证），速度接近原生 HTTP，不走 base64-over-ubus 分块
+- **从网络下载**：粘贴 `.run` / `.zip` / `.ipk` / `.apk` 下载地址，先下载（带进度条、可取消）再执行；GitHub 链接一键套用 `gh-proxy.com` 加速
+- **彩色执行日志**：实时滚动、ANSI 颜色还原、`\r` 进度条覆盖，支持选中 / 一键复制 / 自动跟随
+- **明确的成败标记**：跑完在日志结尾给出 `—— 执行完成 ✅ ——` 或 `—— 执行失败 ❌（退出码 N）——`
+- **覆盖安装不误报**：apk 因收尾告警返回非 0 时，自动复核已装库（包名 + 版本精确成对命中），确认装好就提示"已经安装，一切正常"，不再吓唬用户
+- **小白友好的报错**：所有后端报错逐条翻译成中英双语人话（未选文件、超 256 MB、格式不支持、安卓 APK、/tmp 不足、任务过期……）
+- **版本角标**：标题旁实时显示当前已装版本（直接读 apk/opkg 包数据库，路由器重启后依然准确）
+- **防呆拦截**：`.exe` 等格式拒绝、执行中禁止重复提交、严格判活避免"任务还在运行"误报
+
+## 安装方法
+
+ Releases 页下载对应格式的包，在 **系统 → 软件安装器** 里拖入即可。
+
+### OpenWrt 25.12.x（apk）
+
+先解锁第三方包安装开关，然后拖入 `.apk`：
+
+```sh
+wget -O toggle.sh https://cafe.cpolar.cn/wkdaily/cool/raw/branch/master/apk-untrusted-toggle.sh && sh toggle.sh
+```
+
+（ImageBuilder 制作的镜像已默认带此开关，无需手动执行。）
+
+### OpenWrt 21 ~ 24.10（opkg）
+
+在 **系统 → 软件安装器** 拖入 `.ipk` 即可；也可在 系统——软件包 页面上传安装。
 
 ## 使用 OpenWrt SDK 编译
 
@@ -25,22 +56,9 @@ cp -a /path/to/luci-app-run/* package/luci-app-run/
 make package/luci-app-run/compile V=s
 ```
 
-## 安装方法
-### Luci 25.12.x
+## 程序截图
 
-#### 先解锁 25.12.x OpenWrt 的安装功能（开关），然后在系统——软件包 上传安装apk
-```sh
-wget -O toggle.sh https://cafe.cpolar.cn/wkdaily/cool/raw/branch/master/apk-untrusted-toggle.sh && sh toggle.sh
-
-```
-
-### Luci 21——24.10 
-- 在系统——软件包 上传安装ipk
-
-
-### 程序截图
-<img width="1670" height="842" alt="Run安装器界面截图" src="screencap/screencap.jpg" />
-
+<img width="1670" height="842" alt="软件安装器界面截图" src="screencap/screencap.jpg" />
 
 ## ❤️赞助作者 ⬇️⬇️
 
@@ -49,4 +67,3 @@ wget -O toggle.sh https://cafe.cpolar.cn/wkdaily/cool/raw/branch/master/apk-untr
        alt="Buy Me A Coffee"
        style="width:15%; height:auto;">
 </a>
-

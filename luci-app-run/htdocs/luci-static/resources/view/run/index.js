@@ -60,7 +60,7 @@ function _(key) {
 
 function getDefaultText(key) {
 	var defaults = {
-		'title': 'Run安装器',
+		'title': '软件安装器',
 		'desc': '把文件拖进下面的框里（或点击选择），上传完成后会自动开始执行。',
 		'drop_tip': '拖入文件，或点击从电脑选择',
 		'drop_sub': '支持 .run / .sh / .ipk / .apk / .zip，最大 256 MiB · 上传完成后自动执行',

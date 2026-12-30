@@ -1,6 +1,6 @@
 {
  "zh": {
-  "title": "Run安装器",
+  "title": "软件安装器",
   "desc": "把文件拖进下面的框里（或点击选择），上传完成后会自动开始执行。",
   "drop_tip": "拖入文件，或点击从电脑选择",
   "drop_sub": "支持 .run / .sh / .ipk / .apk / .zip，最大 256 MiB · 上传完成后自动执行",
@@ -83,7 +83,7 @@
   "corrected_note": "（该应用已经安装）"
  },
  "en": {
-  "title": "Run Installer",
+  "title": "Software Installer",
   "desc": "Drop a file into the box below (or click to choose). It uploads and runs automatically.",
   "drop_tip": "Drop a file here, or click to choose one",
   "drop_sub": "Supports .run / .sh / .ipk / .apk / .zip, up to 256 MiB · auto-runs after upload",

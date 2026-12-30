@@ -1,13 +1,15 @@
 {
-	"admin/system/run": {
-		"title": "Run安装器",
-		"order": 32,
-		"action": {
-			"type": "view",
-			"path": "run/index"
-		},
-		"depends": {
-			"acl": [ "luci-app-run" ]
-		}
-	}
+ "admin/system/run": {
+  "title": "软件安装器",
+  "order": 32,
+  "action": {
+   "type": "view",
+   "path": "run/index"
+  },
+  "depends": {
+   "acl": [
+    "luci-app-run"
+   ]
+  }
+ }
 }
