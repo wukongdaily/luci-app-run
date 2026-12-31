@@ -1,0 +1,6 @@
+{
+  "version": "2026.12.31-r38",
+  "note": "在线升级正式化：JSON 迁入本仓库，包地址走 GitHub Release",
+  "ipk": "https://github.com/wukongdaily/luci-app-run/releases/download/v2026.12.31/luci-app-run_2026.12.31_all-r38.ipk",
+  "apk": "https://github.com/wukongdaily/luci-app-run/releases/download/v2026.12.31/luci-app-run-2026.12.31-r38.apk"
+}

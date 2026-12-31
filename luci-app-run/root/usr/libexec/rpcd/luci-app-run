@@ -900,7 +900,7 @@ ver_gt() {
 
 check_update() {
     local cur latest="" note="" u_ipk="" u_apk="" tmp ok
-    local JSONURL="https://wukongdaily.github.io/run/luci-app-run.json"
+    local JSONURL="https://raw.githubusercontent.com/wukongdaily/luci-app-run/dev/update/luci-app-run.json"
     cur="$(awk -v p="luci-app-run" '/^P:/{cur=(substr($0,3)==p)} cur&&/^V:/{print substr($0,3);exit}' /lib/apk/db/installed 2>/dev/null)"
     [ -n "$cur" ] || cur="$(opkg list-installed 2>/dev/null | awk '$1=="luci-app-run"{print $3;exit}')"
 
@@ -922,12 +922,9 @@ check_update() {
         json_load "$(cat "$tmp" 2>/dev/null)" >/dev/null 2>&1
         json_get_var latest version
         json_get_var note note
-        case "$(uname -m)" in
-            aarch64|arm64) _arch=arm64 ;;
-            x86_64)        _arch=x86 ;;
-            *)             _arch="" ;;
-        esac
-        [ -n "$_arch" ] && { json_get_var u_ipk "ipk_$_arch"; json_get_var u_apk "apk_$_arch"; }
+        # 包不分架构(all),release 资产两个 URL 全平台通用
+        json_get_var u_ipk ipk
+        json_get_var u_apk apk
     fi
     rm -f "$tmp"
 
