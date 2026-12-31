@@ -99,7 +99,7 @@ expand_vars() {
 INSTSIZE="$(du -sk "$DATA" | cut -f1)"
 {
 	echo "Package: $NAME"
-	echo "Version: $VERSION"
+	echo "Version: $VERSION-r$REL"
 	echo "Depends: $DEPS"
 	echo "Source: package/$NAME"
 	echo "SourceName: $NAME"
