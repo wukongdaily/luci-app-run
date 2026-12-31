@@ -1046,6 +1046,22 @@ return view.extend({
 					showTipModal(_('err_android_apk'));
 					return;
 				}
+				/* 后端兜底拦截 → 统一用"温馨提示"弹窗展示(与前端预检同款文案) */
+				var _gate = {
+					'This installer is for OpenWrt 25.x': 'precheck_apk_on_opkg',
+					'This installer is for OpenWrt 24.x': 'precheck_ipk_on_apk',
+					'No .ipk or .apk packages were found': 'precheck_no_packages'
+				};
+				for (var _g in _gate) {
+					if (res.error.indexOf(_g) === 0) {
+						self.active = false;
+						els.dzMain.textContent = _('drop_main');
+						els.stText.textContent = _('ready');
+						els.stDot.className = 'run-dot';
+						showTipModal(_(_gate[_g]));
+						return;
+					}
+				}
 				throw new Error(res.error);
 			}
 
