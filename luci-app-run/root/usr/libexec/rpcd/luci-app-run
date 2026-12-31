@@ -900,22 +900,32 @@ ver_gt() {
 
 check_update() {
     local cur latest="" note="" u_ipk="" u_apk="" tmp ok
-    local JSONURL="https://raw.githubusercontent.com/wukongdaily/luci-app-run/dev/update/luci-app-run.json"
+    # 大陆网络下 raw.githubusercontent 常不可达: 直连 -> gh-proxy -> jsDelivr 依次回退
+    local RAW="https://raw.githubusercontent.com/wukongdaily/luci-app-run/dev/update/luci-app-run.json"
+    local JSONURLS="$RAW|https://gh-proxy.com/$RAW|https://cdn.jsdelivr.net/gh/wukongdaily/luci-app-run@dev/update/luci-app-run.json"
     cur="$(awk -v p="luci-app-run" '/^P:/{cur=(substr($0,3)==p)} cur&&/^V:/{print substr($0,3);exit}' /lib/apk/db/installed 2>/dev/null)"
     [ -n "$cur" ] || cur="$(opkg list-installed 2>/dev/null | awk '$1=="luci-app-run"{print $3;exit}')"
 
     tmp="$RUN_DIR/latest.json.$$"
     mkdir -p "$RUN_DIR" 2>/dev/null
     ok=0
-    if command -v wget >/dev/null 2>&1; then
-        wget -q -T 8 -t 1 -O "$tmp" "$JSONURL" 2>/dev/null && ok=1
-    fi
-    if [ "$ok" = 0 ] && command -v curl >/dev/null 2>&1; then
-        curl -sS -m 8 -o "$tmp" "$JSONURL" 2>/dev/null && ok=1
-    fi
-    if [ "$ok" = 0 ] && command -v uclient-fetch >/dev/null 2>&1; then
-        uclient-fetch -q -T 8 -O "$tmp" "$JSONURL" >/dev/null 2>&1 && ok=1
-    fi
+    IFS='|'
+    for JSONURL in $JSONURLS; do
+        unset IFS
+        if command -v wget >/dev/null 2>&1; then
+            wget -q -T 6 -t 1 -O "$tmp" "$JSONURL" 2>/dev/null && [ -s "$tmp" ] && { ok=1; break; }
+        fi
+        if command -v curl >/dev/null 2>&1; then
+            curl -sS -m 6 -o "$tmp" "$JSONURL" 2>/dev/null && [ -s "$tmp" ] && { ok=1; break; }
+        fi
+        if command -v uclient-fetch >/dev/null 2>&1; then
+            uclient-fetch -q -T 6 -O "$tmp" "$JSONURL" >/dev/null 2>&1 && [ -s "$tmp" ] && { ok=1; break; }
+        fi
+        IFS='|'
+    done
+    IFS=$' \n\t'
+    # 下载工具可能把错误页存成文件,校验首字符必须是 { 才算成功
+    [ "$ok" = 1 ] && [ "$(head -c 1 "$tmp" 2>/dev/null)" != "{" ] && { ok=0; rm -f "$tmp"; }
 
     # 注意:jshn 读写共用全局状态,必须"先提取变量、后 json_init 构建响应"
     if [ "$ok" = 1 ] && [ -s "$tmp" ]; then

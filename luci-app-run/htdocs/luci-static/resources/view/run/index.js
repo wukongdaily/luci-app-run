@@ -161,7 +161,7 @@ var CSS = [
 	'.run-page{width:100%}',
 	'.run-page h2{display:block}',
 	'.run-ver{font-size:12px;color:var(--muted-color,#8a93a6);border:1px solid var(--border-color-high,#dfe3ec);border-radius:99px;padding:2px 10px;margin-left:12px;vertical-align:middle;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:400}',
-	'.run-chk{font-size:12px;border:1px solid var(--border-color-high,#dfe3ec);background:transparent;color:var(--muted-color,#8a93a6);border-radius:99px;padding:3px 12px;cursor:pointer;margin-left:10px;font-family:inherit;transition:border-color .15s,color .15s}',
+	'.run-chk{font-size:12px;line-height:1.4;height:auto;min-height:0;padding:2px 12px;margin:0 0 0 10px;vertical-align:middle;appearance:none;-webkit-appearance:none;box-shadow:none;font-weight:400;border:1px solid var(--border-color-high,#dfe3ec);background:transparent;color:var(--muted-color,#8a93a6);border-radius:99px;cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s}',
 	'.run-chk:hover{border-color:#2563eb;color:#2563eb}',
 	'.run-chk[disabled]{pointer-events:none;opacity:.6}',
 	'.run-gh{width:24px;height:24px;display:inline-block;vertical-align:middle;margin-left:10px;background-color:#8a93a6;transition:background-color .15s,opacity .15s;opacity:.75}',
