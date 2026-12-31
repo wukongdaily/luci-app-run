@@ -294,7 +294,8 @@ var downloadCancel = rpc.declare({
 
 var checkUpdate = rpc.declare({
 	object: 'luci-app-run',
-	method: 'check_update'
+	method: 'check_update',
+	params: ['force']
 });
 
 var cleanup = rpc.declare({
@@ -757,7 +758,7 @@ return view.extend({
 		if (status && status.disk_total_kb)
 			self.updateDisk(status.disk_total_kb, status.disk_avail_kb);
 
-		checkUpdate().then(function (r) {
+		checkUpdate(0).then(function (r) {
 			if (!r || r.error || !r.has_update)
 				return;
 			var skipKey = 'luci-app-run-skip';
@@ -780,7 +781,7 @@ return view.extend({
 			ev.preventDefault();
 			chkBtn.setAttribute('disabled', '');
 			chkBtn.textContent = _('chk_busy');
-			checkUpdate().then(function (r) {
+			checkUpdate(1).then(function (r) {
 				chkBtn.removeAttribute('disabled');
 				chkBtn.textContent = _('chk_update');
 				if (!r || r.error) {
