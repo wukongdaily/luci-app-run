@@ -606,6 +606,50 @@ download_cancel() {
 
 # 执行前预检:.run/.zip 解包内容(不进入安装流程)与系统包管理器是否匹配。
 # 完全装不了 -> compatible=0 + reason,前端在安装开始前弹窗拦截
+# 共享判定:输出 "compatible reason" 或 "unknown";供 precheck RPC 与 run 后端兜底复用
+bundle_compat() {
+    _bf="$1"; _bn="$2"
+    _entries=""; _listed=0; _n_ipk=0; _n_apk=0
+    case "$_bn" in
+        *.zip)
+            if command -v unzip >/dev/null 2>&1; then
+                _entries="$(unzip -Z1 "$_bf" 2>/dev/null)" && _listed=1
+            elif command -v bsdtar >/dev/null 2>&1; then
+                _entries="$(bsdtar -tf "$_bf" 2>/dev/null)" && _listed=1
+            elif busybox unzip -v >/dev/null 2>&1; then
+                _entries="$(busybox unzip -l "$_bf" 2>/dev/null | awk 'NF>=4{print $NF}')" && _listed=1
+            fi
+            [ -n "$_entries" ] || _listed=0
+            if [ "$_listed" = 1 ]; then
+                _n_ipk="$(printf '%s\n' "$_entries" | grep -ci '\.ipk$' || true)"
+                _n_apk="$(printf '%s\n' "$_entries" | grep -ci '\.apk$' || true)"
+            fi
+            ;;
+        *.run)
+            if head -c 262144 "$_bf" 2>/dev/null | grep -aq -e '--noexec' -e 'makeself'; then
+                _tmp="$RUN_DIR/precheck.$$"
+                mkdir -p "$_tmp" 2>/dev/null || { printf 'unknown'; return; }
+                if sh "$_bf" --target "$_tmp" --noexec >/dev/null 2>&1; then
+                    _listed=1
+                    _n_ipk="$(find "$_tmp" -type f -name '*.ipk' 2>/dev/null | wc -l | tr -d ' ')"
+                    _n_apk="$(find "$_tmp" -type f -name '*.apk' 2>/dev/null | wc -l | tr -d ' ')"
+                fi
+                rm -rf "$_tmp"
+            fi
+            ;;
+        *) printf '1 '; printf 'n/a'; return ;;
+    esac
+    if [ "$_listed" != 1 ]; then printf 'unknown'; return; fi
+    _ha=0; _ho=0
+    command -v apk >/dev/null 2>&1 && _ha=1
+    command -v opkg >/dev/null 2>&1 && _ho=1
+    if [ "${_n_ipk:-0}" -eq 0 ] && [ "${_n_apk:-0}" -eq 0 ]; then printf '0 no_packages'
+    elif [ "${_n_apk:-0}" -gt 0 ] && [ "${_n_ipk:-0}" -eq 0 ] && [ "$_ha" -eq 0 ]; then printf '0 apk_on_opkg'
+    elif [ "${_n_ipk:-0}" -gt 0 ] && [ "${_n_apk:-0}" -eq 0 ] && [ "$_ho" -eq 0 ]; then printf '0 ipk_on_apk'
+    else printf '1 none'
+    fi
+}
+
 precheck() {
     load_input
     get_string id
@@ -717,6 +761,24 @@ run_installer() {
     mkdir -p "$work" || { json_error "Unable to create run directory"; return; }
     ensure_tty_shim
     
+    # 后端兜底拦截:浏览器缓存了旧前端也要挡住明显不匹配的包
+    case "$name" in
+        *.zip|*.run)
+            _bc="$(bundle_compat "$file" "$name")"
+            case "$_bc" in
+                "0 apk_on_opkg")
+                    json_error "This installer is for OpenWrt 25.x (apk format) but this system uses opkg - installation stopped before it started. Please download the .ipk build."
+                    return ;;
+                "0 ipk_on_apk")
+                    json_error "This installer is for OpenWrt 24.x (ipk format) but this system uses apk - installation stopped before it started. Please download the .apk build."
+                    return ;;
+                "0 no_packages")
+                    json_error "No .ipk or .apk packages were found inside this bundle - installation stopped before it started."
+                    return ;;
+            esac
+            ;;
+    esac
+
     case "$name" in
         *.ipk)
             if ! command -v opkg >/dev/null 2>&1; then
