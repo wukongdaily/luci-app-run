@@ -89,6 +89,8 @@
     <button class="btn" data-track="demo_zip" onclick="demo('zip')">.zip 安装包合集</button>
     <button class="btn" data-track="demo_replace" onclick="demo('replace')">覆盖安装(演示复核)</button>
     <button class="btn" data-track="demo_fail" onclick="demo('fail')">失败脚本(演示红色标记)</button>
+    <button class="btn" data-track="demo_apkrun" onclick="demo('apkrun')">apk run包@24系统(演示预检拦截)</button>
+    <button class="btn" data-track="demo_ipkzip" onclick="demo('ipkzip')">ipk zip包@25系统(演示预检拦截)</button>
     <button class="btn" data-track="demo_android" onclick="demo('android')">安卓 .apk(演示拦截)</button>
     <button class="btn" data-track="demo_exe" onclick="demo('exe')">.exe(演示拦截)</button>
     <span style="flex-basis:100%"></span>
@@ -101,13 +103,13 @@
 
   <div class="head">
     <h1>软件安装器</h1>
-    <span class="ver">v2026.12.30-r26</span>
+    <span class="ver">v2026.12.31-r33</span>
     <a class="gh" data-track="gh_link" href="https://github.com/wukongdaily/luci-app-run" target="_blank" rel="noreferrer" title="GitHub 项目主页">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="#8a93a6"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.615-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.44 0 1.77-.015 3.195-.015 3.625 0 .36.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
     </a>
   </div>
   <p class="desc">把文件拖进下面的框里（或点击选择），上传完成后会自动开始执行。</p>
-  <div style="background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.25);color:var(--text-color);border-radius:8px;padding:10px 14px;font-size:13px;margin:0 0 16px;line-height:1.7">💡 本页面为 <a href="https://github.com/wukongdaily/luci-app-run" style="color:var(--accent)">luci-app-run（软件安装器）</a> 的界面交互演示（模拟数据），与 r26 版真实界面一致。实际固件中入口位于 LuCI 的 <b>系统 → 软件安装器</b>。</div>
+  <div style="background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.25);color:var(--text-color);border-radius:8px;padding:10px 14px;font-size:13px;margin:0 0 16px;line-height:1.7">💡 本页面为 <a href="https://github.com/wukongdaily/luci-app-run" style="color:var(--accent)">luci-app-run（软件安装器）</a> 的界面交互演示（模拟数据），与 r33 版真实界面一致。实际固件中入口位于 LuCI 的 <b>系统 → 软件安装器</b>。</div>
 
   <div class="card">
     <h2>上传文件</h2>
@@ -254,10 +256,10 @@ dz.addEventListener('click',function(){if(running){showTip('当前有任务正�
 dz.addEventListener('drop',function(ev){if(ev.dataTransfer.files.length)handle({name:ev.dataTransfer.files[0].name,size:ev.dataTransfer.files[0].size})});
 
 function demo(k){
-  var map={run:'openwrt-firmware-patch.run',sh:'install-tailscale.sh',ipk:'smartdns-1.7.8_all.ipk',apk:'luci-app-run-2026.12.30-r26.apk',zip:'cool-tools.zip',replace:'luci-app-run-2026.12.30-r26.apk',fail:'broken-script.sh',exe:'photo_2026.exe',android:'com.example.game.apk'};
+  var map={run:'openwrt-firmware-patch.run',sh:'install-tailscale.sh',ipk:'smartdns-1.7.8_all.ipk',apk:'luci-app-run-2026.12.31-r33.apk',zip:'cool-tools.zip',replace:'luci-app-run-2026.12.31-r33.apk',fail:'broken-script.sh',exe:'photo_2026.exe',android:'com.example.game.apk',apkrun:'25-argon-2.4.3_aarch64_generic.run',ipkzip:'legacy-tools.zip'};
   if(k==='replace'){replaceDemo();return}
   if(k==='fail'){failDemo();return}
-  handle({name:map[k],size:2487321,android:(k==='android')});
+  handle({name:map[k],size:2487321,android:(k==='android'),bundle:(k==='apkrun'?'apk':(k==='ipkzip'?'ipk':null))});
 }
 function handle(file){
   if(running){showTip('当前有任务正在执行，请等待完成后再选择新文件。');return}
@@ -271,6 +273,15 @@ function handle(file){
     showTip('这个 .apk 是给安卓手机/平板安装的应用，不是路由器的安装包。\n\n安卓和 OpenWrt 25 都用 .apk 后缀，但内容完全不同。请确认这个文件是从软件作者的路由器版本页面下载的 OpenWrt .apk 包（通常形如 软件名-版本号.apk）。');return}
   if(ext==='.ipk'&&sys()==='apk'){st('err','这个 .ipk 包不适用于当前系统');track('blocked_ipk_on_apk_system');showTip('你的路由器是新版本 OpenWrt（25 系列），只能安装 .apk 格式的安装包，这个 .ipk 文件装不上。\n\n请到软件作者那里下载对应系统的 .apk 包再试。');return}
   if(ext==='.apk'&&sys()==='opkg'){st('err','这个 .apk 包不适用于当前系统');track('blocked_apk_on_opkg_system');showTip('你的路由器是 OpenWrt 24 或更早版本，只能安装 .ipk 格式的安装包，这个 .apk 文件装不上。\n\n请到软件作者那里下载对应系统的 .ipk 包再试。');return}
+  /* r33 预检:run/zip 内容与系统包管理器不匹配 -> 执行前弹窗拦截,日志零输出 */
+  if(file.bundle){
+    if(file.bundle==='apk'&&sys()==='opkg'){
+      st('err','已拦截:该安装包与系统格式不匹配');track('precheck_apk_on_opkg');
+      showTip('这个安装包是给新版 OpenWrt（25 系列，apk 格式）准备的，\n你的系统是旧版（opkg 包管理），装不上，已为你停止执行。\n\n请到软件作者的下载页选择适配你系统的 .ipk 版本。');return}
+    if(file.bundle==='ipk'&&sys()==='apk'){
+      st('err','已拦截:该安装包与系统格式不匹配');track('precheck_ipk_on_apk');
+      showTip('这个安装包是给旧版 OpenWrt（24 及更早，ipk 格式）准备的，\n你的系统是新版（apk 包管理），装不上，已为你停止执行。\n\n请到软件作者的下载页选择适配你系统的 .apk 版本。');return}
+  }
   track('upload_start_'+ext.slice(1));
   upload(file.name,file.size,ext);
 }
