@@ -61,7 +61,6 @@ function _(key) {
 function getDefaultText(key) {
 	var defaults = {
 		'title': '软件安装器',
-		'desc': '把文件拖进下面的框里（或点击选择），上传完成后会自动开始执行。',
 		'drop_tip': '拖入文件，或点击从电脑选择',
 		'drop_sub': '支持 .run / .sh / .ipk / .apk / .zip，最大 256 MiB · 上传完成后自动执行',
 		'drop_uploading': '正在上传…',
@@ -70,6 +69,7 @@ function getDefaultText(key) {
 		'execute': '立即执行',
 		'clean_up': '清理',
 		'upload_title': '上传文件',
+		'disk_line': '磁盘空间：%1$s 已使用（%2$s 已使用，总共 %3$s，剩余 %4$s）',
 		'log_title': '执行日志',
 		'log_empty': '等待执行…',
 		'log_lines': '%s 行',
@@ -157,6 +157,13 @@ var CSS = [
 	'.run-card{background:var(--container-bg-color,#fff);border:1px solid var(--border-color-low,#e5e9f0);border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:none}',
 	'.run-card-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted-color,#8a93a6);margin:0 0 12px}',
 	'.run-card-title::before{content:"";width:4px;height:14px;border-radius:2px;background:#2563eb}',
+	'.run-disk{margin:2px 0 12px}',
+	'.run-disk-lab{font-size:12.5px;color:var(--muted-color,#8a93a6);margin-bottom:6px}',
+	'.run-disk-lab b{color:var(--text-color,#333);font-weight:600}',
+	'.run-bar{height:8px;border-radius:4px;background:var(--border-color-high,#dfe3ec);overflow:hidden}',
+	'.run-bar i{display:block;height:100%;border-radius:4px;background:#3fb27f;transition:width .3s,background .3s}',
+	'.run-bar i.y{background:#e0a63c}',
+	'.run-bar i.r{background:#d47c7c}',
 	'.run-dropzone{border:2px dashed var(--border-color-high,#dfe3ec);border-radius:10px;padding:32px 18px;text-align:center;color:var(--muted-color,#8a93a6);cursor:pointer;transition:border-color .15s,background .15s}',
 	'.run-dropzone:hover,.run-dropzone.drag{border-color:#2563eb;background:rgba(37,99,235,.05)}',
 	'.run-dropzone.has-file{border-style:solid;border-color:#16a34a;background:rgba(22,163,74,.05)}',
@@ -592,6 +599,13 @@ return view.extend({
 			}
 		}, _('execute'));
 
+		var diskLab = E('div', { class: 'run-disk-lab' }, '');
+		var diskFill = E('i', {}, '');
+		var diskWrap = E('div', { class: 'run-disk', style: 'display:none' }, [
+			diskLab,
+			E('div', { class: 'run-bar' }, [diskFill])
+		]);
+
 		var dropzone = E('div', {
 			class: 'run-dropzone',
 			click: function () {
@@ -696,6 +710,9 @@ return view.extend({
 		self.els = {
 			dropzone: dropzone,
 			dzMain: dzMain,
+			diskWrap: diskWrap,
+			diskLab: diskLab,
+			diskFill: diskFill,
 			dzFile: dzFile,
 			progress: progress,
 			progressFill: progressFill,
@@ -708,6 +725,9 @@ return view.extend({
 			logCount: logCount,
 			follow: follow
 		};
+
+		if (status && status.disk_total_kb)
+			self.updateDisk(status.disk_total_kb, status.disk_avail_kb);
 
 		if (this.active)
 			this.startTimer();
@@ -730,10 +750,9 @@ return view.extend({
 					title: _('gh_home')
 				})
 			]),
-			E('div', { class: 'cbi-map-descr run-desc' }, _('desc')),
-
 			E('div', { class: 'run-card' }, [
 				E('div', { class: 'run-card-title' }, _('upload_title')),
+				diskWrap,
 				dropzone,
 				progress,
 				progressMeta,
@@ -790,6 +809,38 @@ return view.extend({
 		this.currentFileType = null;
 		this.currentFileName = null;
 		this.logOffset = 0;
+	},
+
+	fmtKB: function (kb) {
+		if (kb >= 1048576)
+			return (kb / 1048576).toFixed(2) + ' GB';
+		if (kb >= 1024)
+			return Math.round(kb / 1024) + ' MB';
+		return kb + ' KB';
+	},
+
+	updateDisk: function (totalKb, availKb) {
+		var els = this.els;
+		if (!els || !totalKb || totalKb <= 0 || availKb < 0)
+			return;
+		var usedKb = totalKb - availKb;
+		var pct = Math.round(usedKb / totalKb * 100);
+		/* 小闪存友好:剩余 <40MB 柔和红, <=100MB 黄, 其余绿 */
+		var cls = availKb < 40960 ? 'r' : (availKb <= 102400 ? 'y' : '');
+		els.diskWrap.style.display = '';
+		els.diskLab.innerHTML = '';
+		var parts = _('disk_line').split(/%[1-4]\$s/);
+		els.diskLab.appendChild(document.createTextNode(parts[0]));
+		els.diskLab.appendChild(E('b', {}, pct + '%'));
+		els.diskLab.appendChild(document.createTextNode(parts[1]));
+		els.diskLab.appendChild(E('b', {}, this.fmtKB(usedKb)));
+		els.diskLab.appendChild(document.createTextNode(parts[2]));
+		els.diskLab.appendChild(E('b', {}, this.fmtKB(totalKb)));
+		els.diskLab.appendChild(document.createTextNode(parts[3]));
+		els.diskLab.appendChild(E('b', {}, this.fmtKB(availKb)));
+		els.diskLab.appendChild(document.createTextNode(parts[4] || ''));
+		els.diskFill.style.width = Math.max(2, Math.min(100, pct)) + '%';
+		els.diskFill.className = cls;
 	},
 
 	/* fast log streaming: L.Poll ticks at 5s granularity, so drive our own timer */
@@ -1448,6 +1499,9 @@ return view.extend({
 
 		return readLog(this.logOffset).then(function (res) {
 			if (!res || res.error) return;
+
+			if (res.disk_total_kb)
+				self.updateDisk(res.disk_total_kb, res.disk_avail_kb);
 
 			if (res.data)
 				self.appendLogData(els.log, els.logCount, els.follow, res.data);

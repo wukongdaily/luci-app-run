@@ -869,6 +869,19 @@ run_installer() {
     json_dump
 }
 
+# 磁盘余量(overlay 优先,退回 /),供前端横向进度条展示
+disk_json() {
+    local line total avail
+    line="$(df -k /overlay 2>/dev/null | awk 'END{print}')"
+    [ -n "$line" ] || line="$(df -k / 2>/dev/null | awk 'END{print}')"
+    total="$(printf '%s' "$line" | awk '{print $2}')"
+    avail="$(printf '%s' "$line" | awk '{print $4}')"
+    case "$total" in ''|*[!0-9]*) return 0 ;; esac
+    case "$avail" in ''|*[!0-9]*) return 0 ;; esac
+    json_add_int disk_total_kb "$total"
+    json_add_int disk_avail_kb "$avail"
+}
+
 status() {
     read_state
     
@@ -883,6 +896,7 @@ status() {
     [ -n "$FILE" ] && json_add_string file "$FILE"
     [ -n "$LOG" ] && json_add_string log "$LOG"
     [ -n "$STARTED" ] && json_add_string started "$STARTED"
+    disk_json
     json_dump
 }
 
@@ -898,7 +912,8 @@ read_log() {
         json_add_string data ""
         json_add_int offset 0
         json_add_boolean running 0
-        json_dump
+        disk_json
+    json_dump
         return
     }
     
