@@ -70,6 +70,12 @@ function getDefaultText(key) {
 		'clean_up': '清理',
 		'upload_title': '上传文件',
 		'disk_line': '磁盘空间：%1$s 已使用（%2$s 已使用，总共 %3$s，剩余 %4$s）',
+		'upd_found': '🆕 发现新版本 %s（当前 %s）',
+		'upd_now': '立即升级',
+		'upd_skip': '不再提醒',
+		'upd_confirm': '检测到新版本 %s（当前 %s）。\n\n将自动下载并安装升级，期间页面会短暂断开，升级完成后自动刷新，无需手动操作。\n下载失败时会建议切换国内加速。',
+		'upd_done': '✅ 升级成功！页面将在 3 秒后自动刷新…',
+		'upd_fail': '升级未完成。可查看上方日志定位原因，或稍后重试。',
 		'log_title': '执行日志',
 		'log_empty': '等待执行…',
 		'log_lines': '%s 行',
@@ -157,6 +163,13 @@ var CSS = [
 	'.run-card{background:var(--container-bg-color,#fff);border:1px solid var(--border-color-low,#e5e9f0);border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:none}',
 	'.run-card-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted-color,#8a93a6);margin:0 0 12px}',
 	'.run-card-title::before{content:"";width:4px;height:14px;border-radius:2px;background:#2563eb}',
+	'.run-upd{display:none;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(37,99,235,.07);border:1px solid rgba(37,99,235,.35);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:12px;line-height:1.6}',
+	'.run-upd.show{display:flex}',
+	'.run-upd b{font-weight:600;font-family:ui-monospace,Menlo,Consolas,monospace}',
+	'.run-upd .run-upd-note{color:var(--muted-color,#8a93a6);font-size:12.5px}',
+	'.run-upd .run-btn-mini{border-radius:7px;padding:5px 14px;font-size:12.5px;cursor:pointer;border:1px solid #2563eb;background:#2563eb;color:#fff;font-weight:600}',
+	'.run-upd .run-btn-ghost{border:none;background:transparent;color:var(--muted-color,#8a93a6);font-size:12.5px;cursor:pointer}',
+	'.run-upd .run-btn-ghost:hover{color:var(--text-color,#333)}',
 	'.run-disk{margin:2px 0 12px}',
 	'.run-disk-lab{font-size:12.5px;color:var(--muted-color,#8a93a6);margin-bottom:6px}',
 	'.run-disk-lab b{color:var(--text-color,#333);font-weight:600}',
@@ -270,6 +283,11 @@ var downloadCancel = rpc.declare({
 	object: 'luci-app-run',
 	method: 'download_cancel',
 	params: ['id']
+});
+
+var checkUpdate = rpc.declare({
+	object: 'luci-app-run',
+	method: 'check_update'
 });
 
 var cleanup = rpc.declare({
@@ -599,6 +617,8 @@ return view.extend({
 			}
 		}, _('execute'));
 
+		var updBanner = E('div', { class: 'run-upd' });
+
 		var diskLab = E('div', { class: 'run-disk-lab' }, '');
 		var diskFill = E('i', {}, '');
 		var diskWrap = E('div', { class: 'run-disk', style: 'display:none' }, [
@@ -713,6 +733,7 @@ return view.extend({
 			diskWrap: diskWrap,
 			diskLab: diskLab,
 			diskFill: diskFill,
+			updBanner: updBanner,
 			dzFile: dzFile,
 			progress: progress,
 			progressFill: progressFill,
@@ -728,6 +749,15 @@ return view.extend({
 
 		if (status && status.disk_total_kb)
 			self.updateDisk(status.disk_total_kb, status.disk_avail_kb);
+
+		checkUpdate().then(function (r) {
+			if (!r || r.error || !r.has_update)
+				return;
+			var skipKey = 'luci-app-run-skip';
+			if (localStorage.getItem(skipKey) === r.latest)
+				return;
+			self.showUpgradeBanner(r);
+		}).catch(function () { });
 
 		if (this.active)
 			this.startTimer();
@@ -752,6 +782,7 @@ return view.extend({
 			]),
 			E('div', { class: 'run-card' }, [
 				E('div', { class: 'run-card-title' }, _('upload_title')),
+				updBanner,
 				diskWrap,
 				dropzone,
 				progress,
@@ -809,6 +840,59 @@ return view.extend({
 		this.currentFileType = null;
 		this.currentFileName = null;
 		this.logOffset = 0;
+	},
+
+	showUpgradeBanner: function (r) {
+		var self = this;
+		var els = this.els;
+		if (!els || !els.updBanner)
+			return;
+		var b = els.updBanner;
+		b.innerHTML = '';
+		var t = _('upd_found').split(/%s/);
+		b.appendChild(document.createTextNode(t[0] || ''));
+		b.appendChild(E('b', {}, r.latest));
+		b.appendChild(document.createTextNode((t[1] || '') + ' '));
+		b.appendChild(E('b', {}, r.current || ''));
+		if (r.note)
+			b.appendChild(E('span', { class: 'run-upd-note' }, '· ' + r.note));
+		b.appendChild(E('span', { style: 'flex:1' }));
+		b.appendChild(E('button', {
+			class: 'run-btn-mini',
+			click: function (ev) {
+				ev.preventDefault();
+				ui.showModal(_('tip_title'), [
+					E('p', { style: 'margin:4px 0 18px;line-height:1.75;white-space:pre-line' },
+						_('upd_confirm', r.latest, r.current || '')),
+					E('div', { class: 'right' }, [
+						E('button', { class: 'cbi-button', click: function (e) { e.stopPropagation(); ui.hideModal(); } }, _('cancel')),
+						E('button', {
+							class: 'cbi-button cbi-button-apply',
+							click: function (e) {
+								e.stopPropagation();
+								ui.hideModal();
+								var url = self.capabilities && self.capabilities.apk ? r.url_apk : r.url_ipk;
+								if (!url) {
+									showTipModal(_('upd_fail'));
+									return;
+								}
+								self.upgrading = true;
+								self.startDownload(url);
+							}
+						}, _('upd_now'))
+					])
+				]);
+			}
+		}, _('upd_now')));
+		b.appendChild(E('button', {
+			class: 'run-btn-ghost',
+			click: function (ev) {
+				ev.preventDefault();
+				localStorage.setItem('luci-app-run-skip', r.latest);
+				b.classList.remove('show');
+			}
+		}, _('upd_skip')));
+		b.classList.add('show');
 	},
 
 	fmtKB: function (kb) {
@@ -1520,11 +1604,20 @@ return view.extend({
 				self.prevRunning = false;
 				self.active = false;
 				self.stopTimer();
-				var marker = (!self.lastExit || self.lastExit === '0')
-					? _('done_marker')
-					: _('fail_marker', self.lastExit);
+				var _ok = !self.lastExit || self.lastExit === '0';
+				var marker = _ok ? _('done_marker') : _('fail_marker', self.lastExit);
 				self.appendLogData(els.log, els.logCount, els.follow, '\n' + marker + '\n');
 				self.lastExit = null;
+
+				if (self.upgrading) {
+					self.upgrading = false;
+					if (_ok) {
+						showTipModal(_('upd_done'));
+						setTimeout(function () { window.location.reload(); }, 3200);
+					} else {
+						showTipModal(_('upd_fail'));
+					}
+				}
 
 				if (self.autoCleanType) {
 					self.autoCleanType = null;
