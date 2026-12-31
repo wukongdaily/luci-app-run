@@ -80,7 +80,11 @@
   "err_busy_clean": "任务正在执行中，暂时不能清理。\n\n等它跑完再点，或刷新页面后重试。",
   "err_internal": "程序内部通信异常，请刷新页面重试。",
   "fail_marker": "—— 执行失败 ❌（退出码 %s）——",
-  "corrected_note": "（该应用已经安装）"
+  "corrected_note": "（该应用已经安装）",
+  "prechecking": "正在检查安装包与系统的兼容性…",
+  "precheck_apk_on_opkg": "这个安装包是给新版 OpenWrt（25 系列，apk 格式）准备的，你的系统是旧版（opkg 包管理），装不上，已为你停止执行。请到软件作者的下载页选择适配你系统的 .ipk 版本。",
+  "precheck_ipk_on_apk": "这个安装包是给旧版 OpenWrt（24 及更早，ipk 格式）准备的，你的系统是新版（apk 包管理），装不上，已为你停止执行。请到软件作者的下载页选择适配你系统的 .apk 版本。",
+  "precheck_no_packages": "压缩包里没有找到 .ipk 或 .apk 安装包，可能放错了文件，已为你停止执行。"
  },
  "en": {
   "title": "Software Installer",
@@ -163,6 +167,10 @@
   "err_busy_clean": "A task is running, so cleanup is unavailable now.\n\nWait for it to finish, or refresh the page.",
   "err_internal": "Internal communication error. Please refresh the page and retry.",
   "fail_marker": "—— Failed ❌ (exit code %s) ——",
-  "corrected_note": " (already installed)"
+  "corrected_note": " (already installed)",
+  "prechecking": "Checking package compatibility…",
+  "precheck_apk_on_opkg": "This bundle contains apk packages for OpenWrt 25.x, but your system uses opkg. Installation was stopped before it started. Please download the .ipk build for your system.",
+  "precheck_ipk_on_apk": "This bundle contains ipk packages for OpenWrt 24.x or older, but your system uses apk. Installation was stopped before it started. Please download the .apk build for your system.",
+  "precheck_no_packages": "No .ipk or .apk packages were found inside this bundle. Installation was stopped before it started."
  }
 }

@@ -3,7 +3,7 @@
 		"description": "Grant access to upload and execute .run, .sh, .ipk and .apk files",
 		"read": {
 			"ubus": {
-				"luci-app-run": [ "status", "read_log", "version", "capabilities", "download_status" ]
+				"luci-app-run": [ "status", "read_log", "version", "capabilities", "download_status", "precheck" ]
 			}
 		},
 		"write": {

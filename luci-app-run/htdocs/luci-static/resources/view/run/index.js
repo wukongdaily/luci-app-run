@@ -214,6 +214,12 @@ var uploadFinish = rpc.declare({
 	params: ['id']
 });
 
+var precheckRun = rpc.declare({
+	object: 'luci-app-run',
+	method: 'precheck',
+	params: ['id']
+});
+
 var runInstaller = rpc.declare({
 	object: 'luci-app-run',
 	method: 'run',
@@ -1009,10 +1015,23 @@ return view.extend({
 		this.autoCleanType = null;
 		els.retryButton.style.display = 'none';
 		els.dzMain.textContent = _('drop_uploading');
-		els.stText.textContent = _('starting');
+		els.stText.textContent = _('prechecking');
 		els.stDot.className = 'run-dot';
 
-		return runInstaller(this.currentUploadId, args || '').then(function (res) {
+		/* 安装前预检:run/zip 内容与系统包管理器不匹配时,在安装开始前就弹窗拦截 */
+		return precheckRun(this.currentUploadId).then(function (pc) {
+			if (pc && !pc.error && pc.compatible === 0) {
+				self.active = false;
+				els.dzMain.textContent = _('drop_main');
+				els.stText.textContent = _('ready');
+				els.stDot.className = 'run-dot';
+				showTipModal(_('precheck_' + (pc.reason || 'no_packages')));
+				return;
+			}
+			/* 预检通过或预检本身异常(放行不误杀) */
+			els.stText.textContent = _('starting');
+			return runInstaller(self.currentUploadId, args || '');
+		}).then(function (res) {
 			if (res && res.error) {
 				if (res.error === 'ERR_NO_OPKG') {
 					self.active = false;

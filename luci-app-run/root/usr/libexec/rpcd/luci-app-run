@@ -604,6 +604,89 @@ download_cancel() {
     json_dump
 }
 
+# 执行前预检:.run/.zip 解包内容(不进入安装流程)与系统包管理器是否匹配。
+# 完全装不了 -> compatible=0 + reason,前端在安装开始前弹窗拦截
+precheck() {
+    load_input
+    get_string id
+    valid_id "$id" || { json_error "Invalid id"; return; }
+
+    local dir name file entries n_ipk n_apk has_apk has_opkg tmp
+    dir="$(session_dir "$id")"
+    [ -d "$dir" ] || { json_error "Unknown upload id"; return; }
+    name="$(cat "$dir/name" 2>/dev/null)"
+    file="$dir/$name"
+    [ -f "$file" ] || { json_error "Missing file"; return; }
+
+    n_ipk=0
+    n_apk=0
+    listed=0
+    case "$name" in
+        *.zip)
+            entries=""
+            if command -v unzip >/dev/null 2>&1; then
+                entries="$(unzip -Z1 "$file" 2>/dev/null)" && listed=1
+            elif command -v bsdtar >/dev/null 2>&1; then
+                entries="$(bsdtar -tf "$file" 2>/dev/null)" && listed=1
+            elif busybox unzip -v >/dev/null 2>&1; then
+                entries="$(busybox unzip -l "$file" 2>/dev/null | awk 'NF>=4{print $NF}')" && listed=1
+            fi
+            [ -n "$entries" ] || listed=0
+            if [ "$listed" = 1 ]; then
+                n_ipk="$(printf '%s\n' "$entries" | grep -ci '\.ipk$' || true)"
+                n_apk="$(printf '%s\n' "$entries" | grep -ci '\.apk$' || true)"
+            fi
+            ;;
+        *.run)
+            # 仅对"商店 run 包"(自带 --noexec --target 解包协议)做预检;
+            # 普通自执行 .run 脚本绝不能在这里被运行,直接放行交给正式流程
+            if head -n 60 "$file" 2>/dev/null | grep -q -- '--noexec'; then
+                tmp="$RUN_DIR/precheck.$$"
+                mkdir -p "$tmp" 2>/dev/null || { json_error "Unable to create temp directory"; return; }
+                if sh "$file" --target "$tmp" --noexec >/dev/null 2>&1; then
+                    listed=1
+                    n_ipk="$(find "$tmp" -type f -name '*.ipk' 2>/dev/null | wc -l | tr -d ' ')"
+                    n_apk="$(find "$tmp" -type f -name '*.apk' 2>/dev/null | wc -l | tr -d ' ')"
+                fi
+                rm -rf "$tmp"
+            fi
+            ;;
+        *)
+            json_init
+            json_add_int code 0
+            json_add_int compatible 1
+            json_dump
+            return
+            ;;
+    esac
+
+    has_apk=0
+    has_opkg=0
+    command -v apk >/dev/null 2>&1 && has_apk=1
+    command -v opkg >/dev/null 2>&1 && has_opkg=1
+
+    json_init
+    json_add_int code 0
+    if [ "$listed" != 1 ]; then
+        # 无法安全预检(没有列目录工具 / 非商店 run 包) -> 放行,不误杀
+        json_add_int compatible 1
+    elif [ "${n_ipk:-0}" -eq 0 ] && [ "${n_apk:-0}" -eq 0 ]; then
+        json_add_int compatible 0
+        json_add_string reason no_packages
+    elif [ "${n_apk:-0}" -gt 0 ] && [ "${n_ipk:-0}" -eq 0 ] && [ "$has_apk" -eq 0 ]; then
+        json_add_int compatible 0
+        json_add_string reason apk_on_opkg
+    elif [ "${n_ipk:-0}" -gt 0 ] && [ "${n_apk:-0}" -eq 0 ] && [ "$has_opkg" -eq 0 ]; then
+        json_add_int compatible 0
+        json_add_string reason ipk_on_apk
+    else
+        json_add_int compatible 1
+    fi
+    json_add_int ipk "${n_ipk:-0}"
+    json_add_int apk "${n_apk:-0}"
+    json_dump
+}
+
 run_installer() {
     load_input
     get_string id
@@ -847,6 +930,7 @@ case "$1" in
             upload_start) upload_start ;;
             upload_chunk) upload_chunk ;;
             upload_finish) upload_finish ;;
+            precheck) precheck ;;
             run) run_installer ;;
             download_run) download_run ;;
             download_start) download_start ;;
