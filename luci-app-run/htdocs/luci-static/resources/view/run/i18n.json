@@ -90,7 +90,11 @@
   "upd_skip": "不再提醒",
   "upd_confirm": "检测到新版本 %s（当前 %s）。\n\n将自动下载并安装升级，期间页面会短暂断开，升级完成后自动刷新，无需手动操作。\n下载失败时会建议切换国内加速。",
   "upd_done": "✅ 升级成功！页面将在 3 秒后自动刷新…",
-  "upd_fail": "升级未完成。可查看上方日志定位原因，或稍后重试。"
+  "upd_fail": "升级未完成。可查看上方日志定位原因，或稍后重试。",
+  "chk_update": "检查更新",
+  "chk_busy": "检查中…",
+  "chk_latest": "✅ 当前已是最新版本 %s，无需升级。",
+  "chk_fail": "检查更新失败，请确认路由器能访问外网后重试。"
  },
  "en": {
   "title": "Software Installer",
@@ -183,6 +187,10 @@
   "upd_skip": "Don't remind again",
   "upd_confirm": "New version %s detected (current %s).\n\nThe update downloads and installs automatically. The page will briefly disconnect, then refresh itself. If the download fails, a domestic mirror will be suggested.",
   "upd_done": "✅ Upgrade complete! Refreshing in 3 seconds…",
-  "upd_fail": "Upgrade did not finish. Check the log above, or try again later."
+  "upd_fail": "Upgrade did not finish. Check the log above, or try again later.",
+  "chk_update": "Check for updates",
+  "chk_busy": "Checking…",
+  "chk_latest": "✅ You are on the latest version %s. No upgrade needed.",
+  "chk_fail": "Update check failed. Make sure the router has internet access and try again."
  }
 }

@@ -71,6 +71,10 @@ function getDefaultText(key) {
 		'upload_title': '上传文件',
 		'disk_line': '磁盘空间：%1$s 已使用（%2$s 已使用，总共 %3$s，剩余 %4$s）',
 		'upd_found': '🆕 发现新版本 %s（当前 %s）',
+		'chk_update': '检查更新',
+		'chk_busy': '检查中…',
+		'chk_latest': '✅ 当前已是最新版本 %s，无需升级。',
+		'chk_fail': '检查更新失败，请确认路由器能访问外网后重试。',
 		'upd_now': '立即升级',
 		'upd_skip': '不再提醒',
 		'upd_confirm': '检测到新版本 %s（当前 %s）。\n\n将自动下载并安装升级，期间页面会短暂断开，升级完成后自动刷新，无需手动操作。\n下载失败时会建议切换国内加速。',
@@ -157,6 +161,9 @@ var CSS = [
 	'.run-page{width:100%}',
 	'.run-page h2{display:block}',
 	'.run-ver{font-size:12px;color:var(--muted-color,#8a93a6);border:1px solid var(--border-color-high,#dfe3ec);border-radius:99px;padding:2px 10px;margin-left:12px;vertical-align:middle;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:400}',
+	'.run-chk{font-size:12px;border:1px solid var(--border-color-high,#dfe3ec);background:transparent;color:var(--muted-color,#8a93a6);border-radius:99px;padding:3px 12px;cursor:pointer;margin-left:10px;font-family:inherit;transition:border-color .15s,color .15s}',
+	'.run-chk:hover{border-color:#2563eb;color:#2563eb}',
+	'.run-chk[disabled]{pointer-events:none;opacity:.6}',
 	'.run-gh{width:24px;height:24px;display:inline-block;vertical-align:middle;margin-left:10px;background-color:#8a93a6;transition:background-color .15s,opacity .15s;opacity:.75}',
 	'.run-gh:hover{opacity:1;background-color:#2563eb}',
 	'.run-desc{color:var(--muted-color,#8a93a6);margin:0 0 16px}',
@@ -768,10 +775,38 @@ return view.extend({
 		if (!self.appVersion)
 			verEl.style.display = 'none';
 
+		var chkBtn = E('button', { class: 'run-chk' }, _('chk_update'));
+		chkBtn.addEventListener('click', function (ev) {
+			ev.preventDefault();
+			chkBtn.setAttribute('disabled', '');
+			chkBtn.textContent = _('chk_busy');
+			checkUpdate().then(function (r) {
+				chkBtn.removeAttribute('disabled');
+				chkBtn.textContent = _('chk_update');
+				if (!r || r.error) {
+					showTipModal(_('chk_fail'));
+					return;
+				}
+				if (r.has_update) {
+					/* 主动检查视为用户意愿,无视"不再提醒"记录 */
+					self.showUpgradeBanner(r);
+				} else {
+					if (els && els.updBanner)
+						els.updBanner.classList.remove('show');
+					showTipModal(_('chk_latest', r.current || self.appVersion || ''));
+				}
+			}).catch(function () {
+				chkBtn.removeAttribute('disabled');
+				chkBtn.textContent = _('chk_update');
+				showTipModal(_('chk_fail'));
+			});
+		});
+
 		return E('div', { class: 'cbi-map run-page' }, [
 			E('h2', {}, [
 				_('title'),
 				verEl,
+				chkBtn,
 				E('a', {
 					class: 'run-gh',
 					href: PROJECT_URL,
