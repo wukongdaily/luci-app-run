@@ -640,7 +640,7 @@ precheck() {
         *.run)
             # 仅对"商店 run 包"(自带 --noexec --target 解包协议)做预检;
             # 普通自执行 .run 脚本绝不能在这里被运行,直接放行交给正式流程
-            if head -n 60 "$file" 2>/dev/null | grep -q -- '--noexec'; then
+            if head -c 262144 "$file" 2>/dev/null | grep -aq -e '--noexec' -e 'makeself'; then
                 tmp="$RUN_DIR/precheck.$$"
                 mkdir -p "$tmp" 2>/dev/null || { json_error "Unable to create temp directory"; return; }
                 if sh "$file" --target "$tmp" --noexec >/dev/null 2>&1; then
