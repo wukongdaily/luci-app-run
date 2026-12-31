@@ -899,7 +899,7 @@ ver_gt() {
 }
 
 check_update() {
-    local cur latest="" note="" u_ipk="" u_apk="" tmp ok
+    local cur latest="" note="" u_ipk="" u_apk="" tmp ok via=""
     # 大陆网络下 raw.githubusercontent 常不可达: 直连 -> gh-proxy -> jsDelivr 依次回退
     local RAW="https://raw.githubusercontent.com/wukongdaily/luci-app-run/dev/update/luci-app-run.json"
     local JSONURLS="$RAW|https://gh-proxy.com/$RAW|https://cdn.jsdelivr.net/gh/wukongdaily/luci-app-run@dev/update/luci-app-run.json"
@@ -913,13 +913,13 @@ check_update() {
     for JSONURL in $JSONURLS; do
         unset IFS
         if command -v wget >/dev/null 2>&1; then
-            wget -q -T 6 -t 1 -O "$tmp" "$JSONURL" 2>/dev/null && [ -s "$tmp" ] && { ok=1; break; }
+            wget -q -T 5 -O "$tmp" "$JSONURL" 2>/dev/null && [ -s "$tmp" ] && { via="$JSONURL"; ok=1; break; }
         fi
         if command -v curl >/dev/null 2>&1; then
-            curl -sS -m 6 -o "$tmp" "$JSONURL" 2>/dev/null && [ -s "$tmp" ] && { ok=1; break; }
+            curl -sS -m 5 -o "$tmp" "$JSONURL" 2>/dev/null && [ -s "$tmp" ] && { via="$JSONURL"; ok=1; break; }
         fi
         if command -v uclient-fetch >/dev/null 2>&1; then
-            uclient-fetch -q -T 6 -O "$tmp" "$JSONURL" >/dev/null 2>&1 && [ -s "$tmp" ] && { ok=1; break; }
+            uclient-fetch -q -T 5 -O "$tmp" "$JSONURL" >/dev/null 2>&1 && [ -s "$tmp" ] && { via="$JSONURL"; ok=1; break; }
         fi
         IFS='|'
     done
@@ -942,6 +942,7 @@ check_update() {
     json_add_int code 0
     json_add_string current "$cur"
     json_add_int has_update 0
+    [ -n "$via" ] && json_add_string via "$via"
     if [ -n "$latest" ] && [ -n "$cur" ] && ver_gt "$latest" "$cur"; then
             json_add_int has_update 1
             json_add_string latest "$latest"
