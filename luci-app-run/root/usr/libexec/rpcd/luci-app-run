@@ -271,6 +271,10 @@ method_list() {
 	"upload_finish": {
 		"id": "String"
 	},
+	"precheck": {
+		"id": "String"
+	},
+	"check_update": {},
 	"run": {
 		"id": "String",
 		"args": "String"
@@ -913,32 +917,31 @@ check_update() {
         uclient-fetch -q -T 8 -O "$tmp" "$JSONURL" >/dev/null 2>&1 && ok=1
     fi
 
+    # 注意:jshn 读写共用全局状态,必须"先提取变量、后 json_init 构建响应"
+    if [ "$ok" = 1 ] && [ -s "$tmp" ]; then
+        json_load "$(cat "$tmp" 2>/dev/null)" >/dev/null 2>&1
+        json_get_var latest version
+        json_get_var note note
+        case "$(uname -m)" in
+            aarch64|arm64) _arch=arm64 ;;
+            x86_64)        _arch=x86 ;;
+            *)             _arch="" ;;
+        esac
+        [ -n "$_arch" ] && { json_get_var u_ipk "ipk_$_arch"; json_get_var u_apk "apk_$_arch"; }
+    fi
+    rm -f "$tmp"
+
     json_init
     json_add_int code 0
     json_add_string current "$cur"
     json_add_int has_update 0
-    if [ "$ok" = 1 ] && [ -s "$tmp" ]; then
-        if json_load "$(cat "$tmp" 2>/dev/null)" >/dev/null 2>&1; then
-            json_get_var latest version
-            json_get_var note note
-            # 按本机架构挑选喂包地址: aarch64->arm64, x86_64->x86
-            case "$(uname -m)" in
-                aarch64|arm64) _arch=arm64 ;;
-                x86_64)        _arch=x86 ;;
-                *)             _arch="" ;;
-            esac
-            json_get_var u_ipk "ipk_$_arch"
-            json_get_var u_apk "apk_$_arch"
-        fi
-        if [ -n "$latest" ] && [ -n "$cur" ] && ver_gt "$latest" "$cur"; then
+    if [ -n "$latest" ] && [ -n "$cur" ] && ver_gt "$latest" "$cur"; then
             json_add_int has_update 1
             json_add_string latest "$latest"
             json_add_string note "$note"
             json_add_string url_ipk "$u_ipk"
             json_add_string url_apk "$u_apk"
-        fi
     fi
-    rm -f "$tmp"
     json_dump
 }
 
