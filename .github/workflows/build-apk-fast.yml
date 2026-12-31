@@ -97,8 +97,6 @@ jobs:
              </a>
             </p>
 
-            本 release 由手搓链路(apk mkpkg / 纯 shell)构建,与 SDK 产物等价,已实测安装/升级/卸载。
-
             文件说明(不分架构):
             - opkg 包管理器(OpenWrt 24.10 及以下,含 KWRT / BleachWrt / QWRT 等魔改 opkg 固件):安装 `*.ipk`
             - apk 包管理器(OpenWrt 25 系列):安装 `*.apk`
@@ -107,3 +105,30 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update version json (online self-update)
+        shell: sh
+        run: |
+          ipk=$(basename "$(ls dist/*.ipk | head -1)")
+          apk=$(basename "$(ls dist/*.apk | head -1)")
+          # 从 ipk 文件名反推完整版本号: luci-app-run_<ver>_all-r<rel>.ipk
+          bn=${ipk%.ipk}; ver=${bn#luci-app-run_}; ver=${ver%_all-*}; rel=${bn##*_all-}
+          full="$ver-$rel"
+          echo "release version: $full"
+          GITHUB_REPO="${{ github.repository }}" TAG="${{ steps.tag.outputs.tag }}" IPK="$ipk" APK="$apk" FULL="$full" python3 - <<'PYEOF'
+          import json, os
+          p = 'update/luci-app-run.json'
+          d = json.load(open(p, encoding='utf-8'))
+          base = "https://github.com/%s/releases/download/%s/" % (os.environ['GITHUB_REPO'], os.environ['TAG'])
+          d['version'] = os.environ['FULL']
+          d['ipk'] = base + os.environ['IPK']
+          d['apk'] = base + os.environ['APK']
+          json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          open(p, 'a', encoding='utf-8').write('\n')
+          print('json updated:', d['version'])
+          PYEOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update/luci-app-run.json
+          git diff --cached --quiet || git commit -m "release: bump update json to $full [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
