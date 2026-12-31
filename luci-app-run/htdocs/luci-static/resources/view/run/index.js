@@ -791,8 +791,8 @@ return view.extend({
 					/* 主动检查视为用户意愿,无视"不再提醒"记录 */
 					self.showUpgradeBanner(r);
 				} else {
-					if (els && els.updBanner)
-						els.updBanner.classList.remove('show');
+					if (self.els && self.els.updBanner)
+						self.els.updBanner.classList.remove('show');
 					showTipModal(_('chk_latest', r.current || self.appVersion || ''));
 				}
 			}).catch(function () {
