@@ -76,6 +76,11 @@ function getDefaultText(key) {
 		'chk_latest': '✅ 当前已是最新版本 %s，无需升级。',
 		'chk_fail': '检查更新失败，请确认路由器能访问外网后重试。',
 		'err_checksum': 'SHA-256 校验不匹配：下载的文件与官方清单不一致，已停止安装。可能是传输损坏或镜像异常，请稍后重试。',
+		'dg_other': '这个安装包比你已安装的版本更旧：\n\n软件包：%1$s\n已安装：%2$s\n此包：%3$s\n\n降级安装会覆盖当前版本，可能导致配置不兼容。确定要继续吗？',
+		'dg_self': '你正在把软件安装器自己降级到更旧的版本：\n\n软件包：%1$s\n已安装：%2$s\n此包：%3$s\n\n⚠️ 降级后，新版本里的功能（在线升级修复、检查更新等）将一并消失；若目标版本存在已知缺陷，界面可能出现异常。建议降级完成后通过命令行重新安装最新版。\n\n确定要继续吗？',
+		'dg_blocked': '⛔ 目标版本 %1$s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径',
+		'dg_confirm': '确认降级安装',
+		'dg_generic_confirm': '这个安装包比你已安装的版本更旧，降级安装可能不兼容。请确认后再操作。',
 		'upd_now': '立即升级',
 		'upd_skip': '不再提醒',
 		'upd_confirm': '检测到新版本 %s（当前 %s）。\n\n将自动下载并安装升级，期间页面会短暂断开，升级完成后自动刷新，无需手动操作。\n下载失败时会建议切换国内加速。',
@@ -254,7 +259,7 @@ var precheckRun = rpc.declare({
 var runInstaller = rpc.declare({
 	object: 'luci-app-run',
 	method: 'run',
-	params: ['id', 'args', 'sha256']
+	params: ['id', 'args', 'sha256', 'downgrade_ok']
 });
 
 var getStatus = rpc.declare({
@@ -884,6 +889,48 @@ return view.extend({
 		this.logOffset = 0;
 	},
 
+	askDowngrade: function (pc, args) {
+		var self = this;
+		var els = this.els;
+		var body = pc.self ? _('dg_self', pc.pkg, pc.installed, pc.incoming) : _('dg_other', pc.pkg, pc.installed, pc.incoming);
+		ui.showModal(_('tip_title'), [
+			E('p', { style: 'margin:4px 0 10px;line-height:1.75;white-space:pre-line' }, [body]),
+			E('div', { class: 'right' }, [
+				E('button', { class: 'cbi-button', click: function (e) { e.stopPropagation(); ui.hideModal(); } }, _('cancel')),
+				E('button', {
+					class: 'cbi-button cbi-button-negative',
+					click: function (e) {
+						e.stopPropagation();
+						ui.hideModal();
+						self.downgradeOk = '1';
+						self.active = true;
+						els.dzMain.textContent = _('drop_uploading');
+						els.stText.textContent = _('starting');
+						els.stDot.className = 'run-dot';
+						runInstaller(self.currentUploadId, args || '', self.upgradeSha || '', '1').then(function (res) {
+							self.downgradeOk = '';
+							if (res && res.error) throw new Error(res.error);
+							self.logOffset = 0;
+							self.prevRunning = true;
+							els.dzMain.textContent = _('running');
+							els.stDot.className = 'run-dot running';
+							if (self.currentFileType === '.sh' || self.currentFileType === '.run' || self.currentFileType === '.zip')
+								self.autoCleanType = self.currentFileType;
+							els.stText.textContent = _('started', res.pid);
+							self.startTimer();
+						}).catch(function (err) {
+							self.downgradeOk = '';
+							self.active = false;
+							self.showRetry();
+							els.stDot.className = 'run-dot error';
+							ui.addNotification(null, E('p', [friendlyError(err.message || String(err))]), 'danger');
+						});
+					}
+				}, _('dg_confirm'))
+			])
+		]);
+	},
+
 	showUpgradeBanner: function (r) {
 		var self = this;
 		var els = this.els;
@@ -1208,7 +1255,16 @@ return view.extend({
 			}
 			/* 预检通过或预检本身异常(放行不误杀) */
 			els.stText.textContent = _('starting');
-			return runInstaller(self.currentUploadId, args || '', self.upgradeSha || '');
+			if (pc && !pc.error && pc.downgrade) {
+				self.active = false;
+				els.dzMain.textContent = _('drop_main');
+				els.stDot.className = 'run-dot';
+				els.stText.textContent = _('ready');
+				if (pc.blocked) { showTipModal(_('dg_blocked', pc.incoming || '')); return; }
+				self.askDowngrade(pc, args || '');
+				return;
+			}
+			return runInstaller(self.currentUploadId, args || '', self.upgradeSha || '', self.downgradeOk || '');
 		}).then(function (res) {
 			if (res && res.error) {
 				if (res.error === 'ERR_NO_OPKG') {
@@ -1218,6 +1274,17 @@ return view.extend({
 				} else if (res.error === 'ERR_NO_APK') {
 					self.active = false;
 					showTipModal(_('err_no_apk'));
+					return;
+				} else if (res.error === 'ERR_DOWNGRADE_CONFIRM') {
+					self.active = false;
+					els.dzMain.textContent = _('drop_main');
+					els.stText.textContent = _('ready');
+					els.stDot.className = 'run-dot';
+					precheckRun(self.currentUploadId).then(function (pc2) {
+						if (pc2 && pc2.blocked) showTipModal(_('dg_blocked', pc2.incoming || ''));
+						else if (pc2 && pc2.downgrade) self.askDowngrade(pc2, args || '');
+						else showTipModal(_('dg_generic_confirm'));
+					}).catch(function () { showTipModal(_('dg_generic_confirm')); });
 					return;
 				} else if (res.error === 'ERR_CHECKSUM') {
 					self.active = false;
