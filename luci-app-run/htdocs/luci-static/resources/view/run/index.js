@@ -1250,7 +1250,7 @@ return view.extend({
 		return precheckRun(this.currentUploadId).then(function (pc) {
 			if (pc && !pc.error && pc.compatible === 0) {
 				self.active = false;
-				els.dzMain.textContent = _('drop_main');
+				els.dzMain.textContent = _('drop_tip');
 				els.stText.textContent = _('ready');
 				els.stDot.className = 'run-dot';
 				showTipModal(_('precheck_' + (pc.reason || 'no_packages')));
@@ -1263,7 +1263,7 @@ return view.extend({
 				self.upgrading = true;
 			if (pc && !pc.error && pc.downgrade) {
 				self.active = false;
-				els.dzMain.textContent = _('drop_main');
+				els.dzMain.textContent = _('drop_tip');
 				els.stDot.className = 'run-dot';
 				els.stText.textContent = _('ready');
 				if (pc.blocked) { showTipModal(_('dg_blocked', pc.incoming || '')); return; }
@@ -1286,7 +1286,7 @@ return view.extend({
 					return;
 				} else if (res.error === 'ERR_DOWNGRADE_CONFIRM') {
 					self.active = false;
-					els.dzMain.textContent = _('drop_main');
+					els.dzMain.textContent = _('drop_tip');
 					els.stText.textContent = _('ready');
 					els.stDot.className = 'run-dot';
 					precheckRun(self.currentUploadId).then(function (pc2) {
@@ -1316,7 +1316,7 @@ return view.extend({
 				for (var _g in _gate) {
 					if (res.error.indexOf(_g) === 0) {
 						self.active = false;
-						els.dzMain.textContent = _('drop_main');
+						els.dzMain.textContent = _('drop_tip');
 						els.stText.textContent = _('ready');
 						els.stDot.className = 'run-dot';
 						showTipModal(_(_gate[_g]));
