@@ -1,6 +1,6 @@
 {
   "version": "2027.01.01-r61",
-  "note": "在线升级正式化：JSON 迁入本仓库，包地址走 GitHub Release",
+  "note": "新增 tar.gz 合集安装、run 包提速、降级确认与自动刷新、界面文案修复 · 更新日志详见 https://github.com/wukongdaily/luci-app-run/releases",
   "ipk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run_2027.01.01_all-r61.ipk",
   "apk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run-2027.01.01-r61.apk",
   "sha256_ipk": "1bc6982268921c46eb0e3f42e5bd63e290d1747143a300a8bb5b7be79c50cad5",

@@ -17,6 +17,10 @@ on:
         description: "修订号(留空 = Makefile PKG_RELEASE)"
         required: false
         type: string
+      note:
+        description: "本次更新说明(写入 update.json 的 note;留空 = 保留现有 note 并追加 Release 链接提示)"
+        required: false
+        type: string
 
 jobs:
   build:
@@ -109,6 +113,8 @@ jobs:
 
       - name: Update version json (online self-update)
         shell: sh
+        env:
+          NOTE: "${{ inputs.note }}"
         run: |
           ipk=$(basename "$(ls dist/*.ipk | head -1)")
           apk=$(basename "$(ls dist/*.apk | head -1)")
@@ -129,6 +135,12 @@ jobs:
           d['apk'] = base + os.environ['APK']
           d['sha256_ipk'] = os.environ['SHA_IPK']
           d['sha256_apk'] = os.environ['SHA_APK']
+          hint = '更新日志详见 https://github.com/wukongdaily/luci-app-run/releases'
+          note_in = os.environ.get('NOTE', '').strip()
+          if note_in:
+              d['note'] = note_in + ' · ' + hint
+          elif hint not in d.get('note', ''):
+              d['note'] = (d.get('note', '').strip(' ·') + ' · ' + hint)
           json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
           open(p, 'a', encoding='utf-8').write('\n')
           print('json updated:', d['version'], '(pages urls + sha256)')
