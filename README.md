@@ -58,7 +58,7 @@ make package/luci-app-run/compile V=s
 
 ## 程序截图
 
-<img width="1670" height="842" alt="软件安装器界面截图" src="screencap/screencap.jpg" />
+<img width="3772" height="1674" alt="软件安装器界面截图" src="screencap/screencap.jpg" />
 
 ## ❤️赞助作者 ⬇️⬇️
 
