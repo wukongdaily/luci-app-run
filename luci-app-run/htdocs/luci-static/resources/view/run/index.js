@@ -1266,6 +1266,9 @@ return view.extend({
 			}
 			return runInstaller(self.currentUploadId, args || '', self.upgradeSha || '', self.downgradeOk || '');
 		}).then(function (res) {
+			/* 预检拦截/降级询问分支会提前 return,这里必须判空防止读 undefined.pid */
+			if (!res)
+				return;
 			if (res && res.error) {
 				if (res.error === 'ERR_NO_OPKG') {
 					self.active = false;
