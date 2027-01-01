@@ -1,6 +1,8 @@
 {
-  "version": "2026.12.31-r45",
+  "version": "2027.01.01-r47",
   "note": "在线升级正式化：JSON 迁入本仓库，包地址走 GitHub Release",
-  "ipk": "https://github.com/wukongdaily/luci-app-run/releases/download/v2026.12.31/luci-app-run_2026.12.31_all-r45.ipk",
-  "apk": "https://github.com/wukongdaily/luci-app-run/releases/download/v2026.12.31/luci-app-run-2026.12.31-r45.apk"
+  "ipk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run_2027.01.01_all-r47.ipk",
+  "apk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run-2027.01.01-r47.apk",
+  "sha256_ipk": "9437af1e794efadad6625c973d28492a390e208bb5490c4704247ecc542aa79f",
+  "sha256_apk": "d8b562bd25af717c9d58b15587702645688bee5471a2618ae65c246fe3c620a8"
 }
