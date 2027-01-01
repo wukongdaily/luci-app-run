@@ -81,6 +81,7 @@ function getDefaultText(key) {
 		'dg_blocked': '⛔ 目标版本 %s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径',
 		'dg_confirm': '确认降级安装',
 		'dg_generic_confirm': '这个安装包比你已安装的版本更旧，降级安装可能不兼容。请确认后再操作。',
+		'dg_done': '降级完成，页面即将自动刷新',
 		'upd_now': '立即升级',
 		'upd_skip': '不再提醒',
 		'upd_confirm': '检测到新版本 %s（当前 %s）。\n\n将自动下载并安装升级，期间页面会短暂断开，升级完成后自动刷新，无需手动操作。\n下载失败时会建议切换国内加速。',
@@ -903,6 +904,7 @@ return view.extend({
 						e.stopPropagation();
 						ui.hideModal();
 						self.downgradeOk = '1';
+						self.downgrading = true;
 						self.active = true;
 						els.dzMain.textContent = _('drop_uploading');
 						els.stText.textContent = _('starting');
@@ -1238,6 +1240,7 @@ return view.extend({
 
 		this.active = true;
 		this.autoCleanType = null;
+		this.downgrading = false;
 		els.retryButton.style.display = 'none';
 		els.dzMain.textContent = _('drop_uploading');
 		els.stText.textContent = _('prechecking');
@@ -1296,6 +1299,7 @@ return view.extend({
 					self.active = false;
 					self.upgrading = false;
 					self.upgradeSha = null;
+					self.downgrading = false;
 					showTipModal(_('err_checksum'));
 					return;
 				} else if (res.error === 'ERR_ANDROID_APK') {
@@ -1732,10 +1736,12 @@ return view.extend({
 				self.lastExit = null;
 
 				if (self.upgrading) {
+					var _wasdg = self.downgrading;
 					self.upgrading = false;
 					self.upgradeSha = null;
+					self.downgrading = false;
 					if (_ok) {
-						showTipModal(_('upd_done'));
+						showTipModal(_wasdg ? _('dg_done') : _('upd_done'));
 						setTimeout(function () { window.location.reload(); }, 3200);
 					} else {
 						showTipModal(_('upd_fail'));
