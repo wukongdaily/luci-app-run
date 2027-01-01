@@ -1,8 +1,8 @@
 {
-  "version": "2027.01.01-r61",
+  "version": "2027.01.01-r63",
   "note": "新增 tar.gz 合集安装、run 包提速、降级确认与自动刷新、界面文案修复 · 更新日志详见 https://github.com/wukongdaily/luci-app-run/releases",
-  "ipk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run_2027.01.01_all-r61.ipk",
-  "apk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run-2027.01.01-r61.apk",
-  "sha256_ipk": "0bc27983de76674cb66a256e6bc840d9414c49f729303a81cf7db5d86028fc53",
-  "sha256_apk": "e3777b5e573b509249be8a3b4660948e6caa5b3fd316823725f60debdf9930be"
+  "ipk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run_2027.01.01_all-r63.ipk",
+  "apk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run-2027.01.01-r63.apk",
+  "sha256_ipk": "a31bb90c21ce8b2d7fe35193af8b99ee6dfbb3fdf51da28d64dc3573b94acbda",
+  "sha256_apk": "4f442dba9525f9749c074b43d116e27a37ea5c3a9c151126d57bad7c541367cf"
 }
