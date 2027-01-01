@@ -1741,8 +1741,14 @@ return view.extend({
 					self.upgradeSha = null;
 					self.downgrading = false;
 					if (_ok) {
-						showTipModal(_wasdg ? _('dg_done') : _('upd_done'));
-						setTimeout(function () { window.location.reload(); }, 3200);
+						/* 版本真实变化才提示+自动刷新;同版本重装安静完成,不打扰用户 */
+						getVersion().then(function (v) {
+							var _nv = (v && v.version && v.version !== 'unknown') ? v.version : '';
+							if (_nv && self.appVersion && _nv !== self.appVersion) {
+								showTipModal(_wasdg ? _('dg_done') : _('upd_done'));
+								setTimeout(function () { window.location.reload(); }, 3200);
+							}
+						}).catch(function () {});
 					} else {
 						showTipModal(_('upd_fail'));
 					}
