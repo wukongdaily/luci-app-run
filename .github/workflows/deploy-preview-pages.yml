@@ -50,7 +50,8 @@ jobs:
         if: github.event_name == 'workflow_run'
         uses: actions/download-artifact@v6
         with:
-          name: luci-app-run-packages
+          patterns: luci-app-run-packages
+          merge-multiple: true
           run-id: ${{ github.event.workflow_run.id }}
           path: site/update
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -60,7 +61,8 @@ jobs:
         if: github.event_name != 'workflow_run'
         uses: actions/download-artifact@v6
         with:
-          name: luci-app-run-packages
+          patterns: luci-app-run-packages
+          merge-multiple: true
           run-id: latest
           path: site/update
           github-token: ${{ secrets.GITHUB_TOKEN }}
