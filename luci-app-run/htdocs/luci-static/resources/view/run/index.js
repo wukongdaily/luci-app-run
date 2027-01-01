@@ -69,16 +69,16 @@ function getDefaultText(key) {
 		'execute': '立即执行',
 		'clean_up': '清理',
 		'upload_title': '上传文件',
-		'disk_line': '磁盘空间：%1$s 已使用（%2$s 已使用，总共 %3$s，剩余 %4$s）',
+		'disk_line': '磁盘空间：%s 已使用（%s 已使用，总共 %s，剩余 %s）',
 		'upd_found': '🆕 发现新版本 %s（当前 %s）',
 		'chk_update': '检查更新',
 		'chk_busy': '检查中…',
 		'chk_latest': '✅ 当前已是最新版本 %s，无需升级。',
 		'chk_fail': '检查更新失败，请确认路由器能访问外网后重试。',
 		'err_checksum': 'SHA-256 校验不匹配：下载的文件与官方清单不一致，已停止安装。可能是传输损坏或镜像异常，请稍后重试。',
-		'dg_other': '这个安装包比你已安装的版本更旧：\n\n软件包：%1$s\n已安装：%2$s\n此包：%3$s\n\n降级安装会覆盖当前版本，可能导致配置不兼容。确定要继续吗？',
-		'dg_self': '你正在把软件安装器自己降级到更旧的版本：\n\n软件包：%1$s\n已安装：%2$s\n此包：%3$s\n\n⚠️ 降级后，新版本里的功能（在线升级修复、检查更新等）将一并消失；若目标版本存在已知缺陷，界面可能出现异常。建议降级完成后通过命令行重新安装最新版。\n\n确定要继续吗？',
-		'dg_blocked': '⛔ 目标版本 %1$s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径',
+		'dg_other': '这个安装包比你已安装的版本更旧：\n\n软件包：%s\n已安装：%s\n此包：%s\n\n降级安装会覆盖当前版本，可能导致配置不兼容。确定要继续吗？',
+		'dg_self': '你正在把软件安装器自己降级到更旧的版本：\n\n软件包：%s\n已安装：%s\n此包：%s\n\n⚠️ 降级后，新版本里的功能（在线升级修复、检查更新等）将一并消失；若目标版本存在已知缺陷，界面可能出现异常。建议降级完成后通过命令行重新安装最新版。\n\n确定要继续吗？',
+		'dg_blocked': '⛔ 目标版本 %s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径',
 		'dg_confirm': '确认降级安装',
 		'dg_generic_confirm': '这个安装包比你已安装的版本更旧，降级安装可能不兼容。请确认后再操作。',
 		'upd_now': '立即升级',
@@ -1003,7 +1003,7 @@ return view.extend({
 		var cls = availKb < 40960 ? 'r' : (availKb <= 102400 ? 'y' : '');
 		els.diskWrap.style.display = '';
 		els.diskLab.innerHTML = '';
-		var parts = _('disk_line').split(/%[1-4]\$s/);
+		var parts = _('disk_line').split(/%s/);
 		els.diskLab.appendChild(document.createTextNode(parts[0]));
 		els.diskLab.appendChild(E('b', {}, pct + '%'));
 		els.diskLab.appendChild(document.createTextNode(parts[1]));

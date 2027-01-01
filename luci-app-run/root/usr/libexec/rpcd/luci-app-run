@@ -1226,6 +1226,14 @@ cleanup() {
     
     rm -rf "$UPLOAD_DIR"
     mkdir -p "$UPLOAD_DIR"
+    # 清理历史工作目录(zip 解包产物 unpacked/ 等),仅保留当前日志所在目录
+    for _wd in "$RUN_DIR"/*/; do
+        [ -d "$_wd" ] || continue
+        case "$LOG" in
+            "$_wd"*) continue ;;
+        esac
+        rm -rf "$_wd"
+    done
     
     # Keep state file but clear PID and FILE, preserve LOG path
     if [ -n "$LOG" ]; then

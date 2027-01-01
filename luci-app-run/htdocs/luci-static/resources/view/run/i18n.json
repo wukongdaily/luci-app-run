@@ -84,7 +84,7 @@
   "precheck_apk_on_opkg": "这个安装包是给新版 OpenWrt（25 系列，apk 格式）准备的，你的系统是旧版（opkg 包管理），装不上，已为你停止执行。请到软件作者的下载页选择适配你系统的 .ipk 版本。",
   "precheck_ipk_on_apk": "这个安装包是给旧版 OpenWrt（24 及更早，ipk 格式）准备的，你的系统是新版（apk 包管理），装不上，已为你停止执行。请到软件作者的下载页选择适配你系统的 .apk 版本。",
   "precheck_no_packages": "压缩包里没有找到 .ipk 或 .apk 安装包，可能放错了文件，已为你停止执行。",
-  "disk_line": "磁盘空间：%1$s 已使用（%2$s 已使用，总共 %3$s，剩余 %4$s）",
+  "disk_line": "磁盘空间：%s 已使用（%s 已使用，总共 %s，剩余 %s）",
   "upd_found": "🆕 发现新版本 %s（当前 %s）",
   "upd_now": "立即升级",
   "upd_skip": "不再提醒",
@@ -96,9 +96,9 @@
   "chk_latest": "✅ 当前已是最新版本 %s，无需升级。",
   "chk_fail": "检查更新失败，请确认路由器能访问外网后重试。",
   "err_checksum": "SHA-256 校验不匹配：下载的文件与官方清单不一致，已停止安装。可能是传输损坏或镜像异常，请稍后重试。",
-  "dg_other": "这个安装包比你已安装的版本更旧：\n\n软件包：%1$s\n已安装：%2$s\n此包：%3$s\n\n降级安装会覆盖当前版本，可能导致配置不兼容。确定要继续吗？",
-  "dg_self": "你正在把软件安装器自己降级到更旧的版本：\n\n软件包：%1$s\n已安装：%2$s\n此包：%3$s\n\n⚠️ 降级后，新版本里的功能（在线升级修复、检查更新等）将一并消失；若目标版本存在已知缺陷，界面可能出现异常。建议降级完成后通过命令行重新安装最新版。\n\n确定要继续吗？",
-  "dg_blocked": "⛔ 目标版本 %1$s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径",
+  "dg_other": "这个安装包比你已安装的版本更旧：\n\n软件包：%s\n已安装：%s\n此包：%s\n\n降级安装会覆盖当前版本，可能导致配置不兼容。确定要继续吗？",
+  "dg_self": "你正在把软件安装器自己降级到更旧的版本：\n\n软件包：%s\n已安装：%s\n此包：%s\n\n⚠️ 降级后，新版本里的功能（在线升级修复、检查更新等）将一并消失；若目标版本存在已知缺陷，界面可能出现异常。建议降级完成后通过命令行重新安装最新版。\n\n确定要继续吗？",
+  "dg_blocked": "⛔ 目标版本 %s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径",
   "dg_confirm": "确认降级安装"
  },
  "en": {
@@ -186,7 +186,7 @@
   "precheck_apk_on_opkg": "This bundle contains apk packages for OpenWrt 25.x, but your system uses opkg. Installation was stopped before it started. Please download the .ipk build for your system.",
   "precheck_ipk_on_apk": "This bundle contains ipk packages for OpenWrt 24.x or older, but your system uses apk. Installation was stopped before it started. Please download the .apk build for your system.",
   "precheck_no_packages": "No .ipk or .apk packages were found inside this bundle. Installation was stopped before it started.",
-  "disk_line": "Disk space: %1$s used (%2$s used, %3$s total, %4$s free)",
+  "disk_line": "Disk space: %s used (%s used, %s total, %s free)",
   "upd_found": "🆕 New version %s available (current %s)",
   "upd_now": "Upgrade now",
   "upd_skip": "Don't remind again",
@@ -198,9 +198,9 @@
   "chk_latest": "✅ You are on the latest version %s. No upgrade needed.",
   "chk_fail": "Update check failed. Make sure the router has internet access and try again.",
   "err_checksum": "SHA-256 mismatch: the downloaded file does not match the official manifest. Installation was stopped. The transfer may be corrupted or the mirror tampered - please retry later.",
-  "dg_other": "This package is OLDER than the one already installed:\n\nPackage: %1$s\nInstalled: %2$s\nThis file: %3$s\n\nDowngrading overwrites the current version and may break configuration. Continue?",
-  "dg_self": "You are downgrading Software Installer itself:\n\nPackage: %1$s\nInstalled: %2$s\nThis file: %3$s\n\n⚠️ Features from the newer version (self-update fixes, check-for-updates, etc.) will be lost; if the target version has known defects the UI may misbehave. Reinstall the latest version via command line afterwards if needed.\n\nContinue?",
-  "dg_blocked": "⛔ Target version %1$s is too old (before r19) and has a known self-install defect (interrupted transactions, leftover state). Downgrading the installer itself through the UI is blocked. Use SSH instead: apk add --force-downgrade --allow-untrusted <file>",
+  "dg_other": "This package is OLDER than the one already installed:\n\nPackage: %s\nInstalled: %s\nThis file: %s\n\nDowngrading overwrites the current version and may break configuration. Continue?",
+  "dg_self": "You are downgrading Software Installer itself:\n\nPackage: %s\nInstalled: %s\nThis file: %s\n\n⚠️ Features from the newer version (self-update fixes, check-for-updates, etc.) will be lost; if the target version has known defects the UI may misbehave. Reinstall the latest version via command line afterwards if needed.\n\nContinue?",
+  "dg_blocked": "⛔ Target version %s is too old (before r19) and has a known self-install defect (interrupted transactions, leftover state). Downgrading the installer itself through the UI is blocked. Use SSH instead: apk add --force-downgrade --allow-untrusted <file>",
   "dg_confirm": "Downgrade anyway"
  }
 }
