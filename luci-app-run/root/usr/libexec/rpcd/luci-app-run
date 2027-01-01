@@ -738,6 +738,7 @@ precheck() {
     n_ipk=0
     n_apk=0
     listed=0
+    _self=0
     case "$name" in
         *.zip)
             entries=""
@@ -752,6 +753,7 @@ precheck() {
             if [ "$listed" = 1 ]; then
                 n_ipk="$(printf '%s\n' "$entries" | grep -ci '\.ipk$' || true)"
                 n_apk="$(printf '%s\n' "$entries" | grep -ci '\.apk$' || true)"
+                printf '%s\n' "$entries" | grep -qiE '(^|/)luci-app-run[-_][^/]*\.(ipk|apk)$' && _self=1
             fi
             ;;
         *.run)
@@ -764,6 +766,7 @@ precheck() {
                     listed=1
                     n_ipk="$(find "$_xt" -type f -name '*.ipk' 2>/dev/null | wc -l | tr -d ' ')"
                     n_apk="$(find "$_xt" -type f -name '*.apk' 2>/dev/null | wc -l | tr -d ' ')"
+                    find "$_xt" -type f -name 'luci-app-run*' 2>/dev/null | grep -q . && _self=1
                 fi
             fi
             ;;
@@ -774,7 +777,8 @@ precheck() {
             _pv="$(printf '%s' "$_meta" | sed -n 2p)"
             _iv=""
             [ -n "$_pn" ] && _iv="$(installed_ver "$_pn")"
-            _dg=0; _self=0; _blk=0
+            _dg=0; _blk=0
+            [ "$_pn" = "luci-app-run" ] && _self=1
             if [ -n "$_pv" ] && [ -n "$_iv" ] && [ "$_pv" != "$_iv" ]; then
                 case "$(vcmp "$_pv" "$_iv")" in
                     lt)
@@ -823,6 +827,7 @@ precheck() {
     fi
     json_add_int ipk "${n_ipk:-0}"
     json_add_int apk "${n_apk:-0}"
+    json_add_int self "$_self"
     json_dump
 }
 

@@ -599,7 +599,7 @@ return view.extend({
 			document.head.appendChild(ghRule);
 		}
 
-		var fileInput = E('input', { type: 'file', accept: '.run,.sh,.ipk,.apk', style: 'display:none' });
+		var fileInput = E('input', { type: 'file', accept: '.run,.sh,.ipk,.apk,.zip', style: 'display:none' });
 
 		var dzMain = E('div', { class: 'run-dz-main' }, _('drop_tip'));
 		var dzFile = E('div', { class: 'run-dz-file' });
@@ -1255,6 +1255,9 @@ return view.extend({
 			}
 			/* 预检通过或预检本身异常(放行不误杀) */
 			els.stText.textContent = _('starting');
+			/* 载荷含 luci-app-run 自身(含降级/升级) -> 完成后走 3.2s 自动刷新 */
+			if (pc && !pc.error && pc.self)
+				self.upgrading = true;
 			if (pc && !pc.error && pc.downgrade) {
 				self.active = false;
 				els.dzMain.textContent = _('drop_main');
