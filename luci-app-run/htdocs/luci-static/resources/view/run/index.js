@@ -600,7 +600,7 @@ return view.extend({
 			document.head.appendChild(ghRule);
 		}
 
-		var fileInput = E('input', { type: 'file', accept: '.run,.sh,.ipk,.apk,.zip,.tar.gz,.tgz', style: 'display:none' });
+		var fileInput = E('input', { type: 'file', accept: '.run,.sh,.ipk,.apk,.zip,.tgz,.gz,.tar.gz', style: 'display:none' });
 
 		var dzMain = E('div', { class: 'run-dz-main' }, _('drop_tip'));
 		var dzFile = E('div', { class: 'run-dz-file' });

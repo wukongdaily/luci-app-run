@@ -82,6 +82,10 @@ case "$name" in
     ;;
     *.zip)
     ;;
+    *.tar.gz)
+    ;;
+    *.tgz)
+    ;;
     *)
         fail "Invalid filename"
     ;;
