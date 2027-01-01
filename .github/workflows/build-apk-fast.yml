@@ -132,8 +132,19 @@ jobs:
           open(p, 'a', encoding='utf-8').write('\n')
           print('json updated:', d['version'], '(pages urls + sha256)')
           PYEOF
+          # 防呆:手动指定 release 发版时,把 Makefile PKG_RELEASE 同步到同一档位,
+          # 避免下次留空参数打出更旧的包、JSON 被"降级发布"
+          MK="luci-app-run/Makefile"
+          cur_rel=$(sed -n 's/^PKG_RELEASE:=//p' "$MK" | head -1)
+          new_rel=${full##*-r}
+          case "$new_rel" in ''|*[!0-9]*) new_rel=0 ;; esac
+          case "$cur_rel" in ''|*[!0-9]*) cur_rel=0 ;; esac
+          if [ "$new_rel" -gt "$cur_rel" ]; then
+            sed -i "s/^PKG_RELEASE:=.*/PKG_RELEASE:=$new_rel/" "$MK"
+            echo "Makefile PKG_RELEASE 同步: $cur_rel -> $new_rel"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add update/luci-app-run.json
+          git add update/luci-app-run.json "$MK"
           git diff --cached --quiet || git commit -m "release: bump update json to $full [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
