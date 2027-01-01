@@ -46,7 +46,18 @@ jobs:
           cp update/luci-app-run.json site/update.json
           ls -la site
 
-      - name: Fetch latest packages
+      - name: Fetch packages (from triggering build run)
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v6
+        with:
+          name: luci-app-run-packages
+          run-id: ${{ github.event.workflow_run.id }}
+          path: site/update
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+
+      - name: Fetch packages (latest successful build)
+        if: github.event_name != 'workflow_run'
         uses: actions/download-artifact@v6
         with:
           name: luci-app-run-packages

@@ -146,5 +146,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add update/luci-app-run.json "$MK"
-          git diff --cached --quiet || git commit -m "release: bump update json to $full [skip ci]"
+          git diff --cached --quiet || git commit -m "release: bump update json to $full"
           git push origin "HEAD:${{ github.ref_name }}"
