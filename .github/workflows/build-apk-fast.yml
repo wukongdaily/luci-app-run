@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -148,3 +149,9 @@ jobs:
           git add update/luci-app-run.json "$MK"
           git diff --cached --quiet || git commit -m "release: bump update json to $full"
           git push origin "HEAD:${{ github.ref_name }}"
+          # 主动接力 Pages 部署(镜像 update.json + 包体),不依赖 workflow_run 的隐式触发
+          curl -sS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/deploy-preview-pages.yml/dispatches" \
+            -d '{"ref":"${{ github.ref_name }}"}'
+          echo "dispatched deploy-preview-pages on ${{ github.ref_name }}"

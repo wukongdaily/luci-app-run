@@ -57,13 +57,23 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
 
+      - name: Resolve latest build run
+        if: github.event_name != 'workflow_run'
+        id: rid
+        run: |
+          rid=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN"             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/build-apk-fast.yml/runs?status=success&per_page=1"             | python3 -c "import json,sys;print(json.load(sys.stdin)['workflow_runs'][0]['id'])")
+          echo "rid=$rid" >> "$GITHUB_OUTPUT"
+          echo "latest build run: $rid"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Fetch packages (latest successful build)
         if: github.event_name != 'workflow_run'
         uses: actions/download-artifact@v6
         with:
           patterns: luci-app-run-packages
           merge-multiple: true
-          run-id: latest
+          run-id: ${{ steps.rid.outputs.rid }}
           path: site/update
           github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
