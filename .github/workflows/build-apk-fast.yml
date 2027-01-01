@@ -163,6 +163,12 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
 
+      - name: Fetch packages from build job
+        uses: actions/download-artifact@v6
+        with:
+          name: luci-app-run-packages
+          path: dist
+
       - name: Assemble site
         run: |
           mkdir -p site/update
