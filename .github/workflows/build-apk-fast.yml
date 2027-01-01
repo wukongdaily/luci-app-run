@@ -103,7 +103,7 @@ jobs:
             </p>
 
             文件说明(不分架构):
-            - opkg 包管理器(OpenWrt 24.10 及以下,含 KWRT / BleachWrt / QWRT 等魔改 opkg 固件):安装 `*.ipk`
+            - opkg 包管理器(OpenWrt 24.10 及以下,含 KWRT / BleachWrt 等魔改 opkg 固件):安装 `*.ipk`
             - apk 包管理器(OpenWrt 25 系列):安装 `*.apk`
 
             由于可能存在浏览器缓存,建议使用无痕模式访问 LuCI 页面。
