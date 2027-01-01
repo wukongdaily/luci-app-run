@@ -32,12 +32,25 @@ function loadI18N() {
 }
 
 function getLang() {
+	/* LuCI 服务端已把解析后的界面语言写进 <html lang>,这是最可靠的信号;
+	   L.env.lang 常为 auto,不足以判断 */
 	try {
-		var m = document.cookie.match(/luci_lang=([a-zA-Z-]+)/);
-		if (m) return m[1].substring(0, 2).toLowerCase();
+		var attr = (document.documentElement.getAttribute('lang') || '').replace(/_/g, '-').toLowerCase();
+		if (attr && attr !== 'auto') {
+			var base = attr.split('-')[0];
+			return (base === 'zh') ? 'zh' : base;
+		}
 
-		if (window.L && L.env && L.env.lang)
-			return L.env.lang.substring(0, 2).toLowerCase();
+		if (window.L && L.env && L.env.lang && L.env.lang !== 'auto') {
+			var le = String(L.env.lang).replace(/_/g, '-').toLowerCase();
+			return (le.split('-')[0] === 'zh') ? 'zh' : le.split('-')[0];
+		}
+
+		var nav = (navigator.language || '').replace(/_/g, '-').toLowerCase();
+		if (nav) {
+			var nb = nav.split('-')[0];
+			return (nb === 'zh') ? 'zh' : nb;
+		}
 
 		return 'zh';
 	} catch (e) {
