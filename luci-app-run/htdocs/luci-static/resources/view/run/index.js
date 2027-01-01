@@ -62,7 +62,7 @@ function getDefaultText(key) {
 	var defaults = {
 		'title': '软件安装器',
 		'drop_tip': '拖入文件，或点击从电脑选择',
-		'drop_sub': '支持 .run / .sh / .ipk / .apk / .zip，最大 256 MiB · 上传完成后自动执行',
+		'drop_sub': '支持 .run / .sh / .ipk / .apk / .zip / .tar.gz，最大 256 MiB · 上传完成后自动执行',
 		'drop_uploading': '正在上传…',
 		'drop_done': '上传完成，准备自动执行',
 		'drop_uploaded_idle': '文件已上传，可重试执行',
@@ -94,7 +94,7 @@ function getDefaultText(key) {
 		'clear_log': '清空',
 		'ready': '就绪。拖入文件即可，上传完成后自动执行。',
 		'clean_done': '临时文件与日志已清理。',
-		'unsupported_fmt': '这个文件的格式（%s）不支持。\n\n只支持以下 4 种文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包\n· .zip —— 安装包合集压缩包（自动逐个装里面的 .ipk/.apk）',
+		'unsupported_fmt': '这个文件的格式（%s）不支持。\n\n只支持以下文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包\n· .zip / .tar.gz —— 安装包合集压缩包（自动逐个装里面的 .ipk/.apk）',
 		'unsupported_short': '不支持的文件格式：%s',
 		'no_extension': '无扩展名',
 		'err_short_ipk': '这个 .ipk 包不适用于当前系统',
@@ -125,7 +125,7 @@ function getDefaultText(key) {
 		'cancel': '取消',
 		'confirm': '执行',
 		'auto_cleaned': '执行完毕，已自动清理临时文件。',
-		'download_run': '从网络下载 .run / .zip / .ipk / .apk',
+		'download_run': '从网络下载 .run / .zip / .tar.gz / .ipk / .apk',
 		'download_starting': '正在发起下载…',
 		'downloading_pct': '正在下载 %s：%s',
 		'download_done_run': '下载完成，开始执行…',
@@ -134,7 +134,7 @@ function getDefaultText(key) {
 		'err_busy_short': '有任务正在执行，无法开始下载',
 		'err_missing_file': '没有选中文件，请重新拖入。',
 		'err_toobig': '文件超过 256 MB，这个工具传不了这么大的文件。\n\n建议先在电脑上拆分，或直接使用「从网络下载」。',
-		'err_fmt': '这种文件类型不支持，只支持 .run / .sh / .ipk / .apk / .zip。',
+		'err_fmt': '这种文件类型不支持，只支持 .run / .sh / .ipk / .apk / .zip / .tar.gz。',
 		'err_tmp': '路由器临时空间（/tmp）不足或不可写。\n\n重启路由器后再试；若仍失败，先清理一些大文件占用的空间。',
 		'err_expired': '任务已过期（常见于路由器刚重启过），重新操作一次即可。',
 		'err_upload': '上传数据异常，请重新拖入文件再试。',
@@ -147,10 +147,10 @@ function getDefaultText(key) {
 		'fail_marker': '—— 执行失败 ❌（退出码 %s）——',
 		'cancel_download': '取消下载',
 		'err_busy': '上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。',
-		'download_url': '请输入 .run / .zip / .ipk / .apk 文件的下载地址',
-		'download_note': '支持 .run 脚本、.zip 安装包合集、单个 .ipk / .apk 包',
+		'download_url': '请输入 .run / .zip / .tar.gz / .ipk / .apk 文件的下载地址',
+		'download_note': '支持 .run 脚本、.zip / .tar.gz 安装包合集、单个 .ipk / .apk 包',
 		'downloading': '正在下载...',
-		'only_run': '这个链接结尾不是 .run / .zip / .ipk / .apk，请检查下载地址。',
+		'only_run': '这个链接结尾不是 .run / .zip / .tar.gz / .ipk / .apk，请检查下载地址。',
 		'copy_log': '复制',
 		'copied': '已复制 ✓',
 		'gh_slow_hint': '检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n建议使用加速前缀下载（自动拼接 https://gh-proxy.com/）。',
@@ -330,7 +330,7 @@ function formatBytes(size) {
 }
 
 function fileExt(name) {
-	var m = name.match(/\.(run|sh|ipk|apk|zip)$/i);
+	var m = name.match(/\.(tar\.gz|tgz|run|sh|ipk|apk|zip)$/i);
 	return m ? m[0].toLowerCase() : null;
 }
 
@@ -484,8 +484,8 @@ function classifyPlainLine(line) {
 var ERROR_I18N = {
 	'Missing filename': 'err_missing_file',
 	'File is larger than 256 MiB': 'err_toobig',
-	'Only .run, .sh, .ipk, .apk and .zip files are accepted': 'err_fmt',
-	'Only .run, .zip, .ipk and .apk files are supported for download': 'only_run',
+	'Only .run, .sh, .ipk, .apk, .zip and .tar.gz files are accepted': 'err_fmt',
+	'Only .run, .zip, .tar.gz, .ipk and .apk files are supported for download': 'only_run',
 	'Unable to create upload directory': 'err_tmp',
 	'Unable to create upload file': 'err_tmp',
 	'Unable to create run directory': 'err_tmp',
@@ -600,7 +600,7 @@ return view.extend({
 			document.head.appendChild(ghRule);
 		}
 
-		var fileInput = E('input', { type: 'file', accept: '.run,.sh,.ipk,.apk,.zip', style: 'display:none' });
+		var fileInput = E('input', { type: 'file', accept: '.run,.sh,.ipk,.apk,.zip,.tar.gz,.tgz', style: 'display:none' });
 
 		var dzMain = E('div', { class: 'run-dz-main' }, _('drop_tip'));
 		var dzFile = E('div', { class: 'run-dz-file' });
@@ -730,7 +730,7 @@ return view.extend({
 				self.showInputModal(_('download_run'), _('download_url'), _('download_note'), function (value) {
 					var url = value.trim();
 					var filename = url.split('/').pop().split('?')[0];
-					if (!filename.match(/\.(run|zip|ipk|apk)($|\?)/i)) {
+					if (!filename.match(/\.(tar\.gz|tgz|run|zip|ipk|apk)($|\?)/i)) {
 						showTipModal(_('only_run'));
 						return;
 					}
@@ -916,7 +916,7 @@ return view.extend({
 							self.prevRunning = true;
 							els.dzMain.textContent = _('running');
 							els.stDot.className = 'run-dot running';
-							if (self.currentFileType === '.sh' || self.currentFileType === '.run' || self.currentFileType === '.zip')
+							if (self.currentFileType === '.sh' || self.currentFileType === '.run' || self.currentFileType === '.zip' || self.currentFileType === '.tar.gz' || self.currentFileType === '.tgz')
 								self.autoCleanType = self.currentFileType;
 							els.stText.textContent = _('started', res.pid);
 							self.startTimer();
@@ -1330,7 +1330,7 @@ return view.extend({
 			self.prevRunning = true;
 			els.dzMain.textContent = _('running');
 			els.stDot.className = 'run-dot running';
-			if (self.currentFileType === '.sh' || self.currentFileType === '.run' || self.currentFileType === '.zip')
+			if (self.currentFileType === '.sh' || self.currentFileType === '.run' || self.currentFileType === '.zip' || self.currentFileType === '.tar.gz' || self.currentFileType === '.tgz')
 				self.autoCleanType = self.currentFileType;
 			els.stText.textContent = _('started', res.pid);
 			self.startTimer();

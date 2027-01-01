@@ -99,6 +99,8 @@ install_packages_in() {
 
     while IFS= read -r pkg; do
         [ -n "$pkg" ] || continue
+        # macOS AppleDouble 伴生文件与系统垃圾不是包
+        case "$(basename "$pkg")" in ._*|.DS_Store) continue ;; esac
         case "$pkg" in
             *.ipk) ext="ipk" ;;
             *.apk) ext="apk" ;;
@@ -318,8 +320,8 @@ upload_start() {
     local clean id token dir file
     clean="$(sanitize_name "$filename")"
     case "$clean" in
-        *.run|*.sh|*.ipk|*.apk|*.zip) ;;
-        *) json_error "Only .run, .sh, .ipk, .apk and .zip files are accepted"; return ;;
+        *.run|*.sh|*.ipk|*.apk|*.zip|*.tar.gz|*.tgz) ;;
+        *) json_error "Only .run, .sh, .ipk, .apk, .zip and .tar.gz files are accepted"; return ;;
     esac
     
     id="$(date +%s)_$$"
@@ -413,8 +415,8 @@ download_run() {
     filename="${filename%%\?*}"
     
     case "$filename" in
-        *.run|*.zip|*.ipk|*.apk) ;;
-        *) json_error "Only .run, .zip, .ipk and .apk files are supported for download"; return ;;
+        *.run|*.zip|*.tar.gz|*.tgz|*.ipk|*.apk) ;;
+        *) json_error "Only .run, .zip, .tar.gz, .ipk and .apk files are supported for download"; return ;;
     esac
     
     read_state
@@ -464,6 +466,16 @@ download_run() {
         printf '\nluci-app-run: download completed (%s) at %s\n' "$(fmt_size "${dlsz:-0}")" "$(date '+%Y-%m-%d %H:%M:%S')"
         
         case "$filename" in
+            *.tar.gz|*.tgz)
+                printf '\nluci-app-run: extracting tar.gz package\n\n'
+                mkdir -p "$dir/unpacked"
+                if tar -xzf "$file" -C "$dir/unpacked" 2>/dev/null; then
+                    install_packages_in "$dir/unpacked"
+                    rc=$?
+                else
+                    rc=1
+                fi
+                ;;
             *.zip)
                 printf '\nluci-app-run: extracting zip package\n\n'
                 if extract_zip "$file" "$dir/unpacked"; then
@@ -508,8 +520,8 @@ download_start() {
     filename="${url##*/}"
     filename="${filename%%\?*}"
     case "$filename" in
-        *.run|*.zip|*.ipk|*.apk) ;;
-        *) json_error "Only .run, .zip, .ipk and .apk files are supported for download"; return ;;
+        *.run|*.zip|*.tar.gz|*.tgz|*.ipk|*.apk) ;;
+        *) json_error "Only .run, .zip, .tar.gz, .ipk and .apk files are supported for download"; return ;;
     esac
 
     read_state
@@ -619,6 +631,14 @@ bundle_compat() {
     _bf="$1"; _bn="$2"; _bd="$3"
     _entries=""; _listed=0; _n_ipk=0; _n_apk=0
     case "$_bn" in
+        *.tar.gz|*.tgz)
+            _entries="$(tar -tzf "$_bf" 2>/dev/null | grep -vE '(^|/)\._' || true)" && _listed=1
+            [ -n "$_entries" ] || _listed=0
+            if [ "$_listed" = 1 ]; then
+                _n_ipk="$(printf '%s\n' "$_entries" | grep -ci '\.ipk$' || true)"
+                _n_apk="$(printf '%s\n' "$_entries" | grep -ci '\.apk$' || true)"
+            fi
+            ;;
         *.zip)
             if command -v unzip >/dev/null 2>&1; then
                 _entries="$(unzip -Z1 "$_bf" 2>/dev/null)" && _listed=1
@@ -627,6 +647,7 @@ bundle_compat() {
             elif busybox unzip -v >/dev/null 2>&1; then
                 _entries="$(busybox unzip -l "$_bf" 2>/dev/null | awk 'NF>=4{print $NF}')" && _listed=1
             fi
+            _entries="$(printf '%s\n' "$_entries" | grep -vE '(^|/)\._' || true)"
             [ -n "$_entries" ] || _listed=0
             if [ "$_listed" = 1 ]; then
                 _n_ipk="$(printf '%s\n' "$_entries" | grep -ci '\.ipk$' || true)"
@@ -743,6 +764,15 @@ precheck() {
     listed=0
     _self=0
     case "$name" in
+        *.tar.gz|*.tgz)
+            entries="$(tar -tzf "$file" 2>/dev/null | grep -vE '(^|/)\._' || true)" && listed=1
+            [ -n "$entries" ] || listed=0
+            if [ "$listed" = 1 ]; then
+                n_ipk="$(printf '%s\n' "$entries" | grep -ci '\.ipk$' || true)"
+                n_apk="$(printf '%s\n' "$entries" | grep -ci '\.apk$' || true)"
+                printf '%s\n' "$entries" | grep -qiE '(^|/)luci-app-run[-_][^/]*\.(ipk|apk)$' && _self=1
+            fi
+            ;;
         *.zip)
             entries=""
             if command -v unzip >/dev/null 2>&1; then
@@ -752,6 +782,7 @@ precheck() {
             elif busybox unzip -v >/dev/null 2>&1; then
                 entries="$(busybox unzip -l "$file" 2>/dev/null | awk 'NF>=4{print $NF}')" && listed=1
             fi
+            entries="$(printf '%s\n' "$entries" | grep -vE '(^|/)\._' || true)"
             [ -n "$entries" ] || listed=0
             if [ "$listed" = 1 ]; then
                 n_ipk="$(printf '%s\n' "$entries" | grep -ci '\.ipk$' || true)"
@@ -767,7 +798,7 @@ precheck() {
                 mkdir -p "$_xt" 2>/dev/null || { json_error "Unable to create temp directory"; return; }
                 if [ -n "$(ls -A "$_xt" 2>/dev/null)" ] || sh "$file" --target "$_xt" --noexec >/dev/null 2>&1; then
                     listed=1
-                    _found="$(find "$_xt" -type f \( -name '*.ipk' -o -name '*.apk' -o -name 'luci-app-run*' \) 2>/dev/null)"
+                    _found="$(find "$_xt" -type f \( -name '*.ipk' -o -name '*.apk' -o -name 'luci-app-run*' \) ! -name '._*' 2>/dev/null)"
                     n_ipk="$(printf '%s\n' "$_found" | grep -c '\.ipk$' || true)"
                     n_apk="$(printf '%s\n' "$_found" | grep -c '\.apk$' || true)"
                     printf '%s\n' "$_found" | grep -q 'luci-app-run' && _self=1
@@ -900,7 +931,7 @@ run_installer() {
 
     # 后端兜底拦截:浏览器缓存了旧前端也要挡住明显不匹配的包
     case "$name" in
-        *.zip|*.run)
+        *.zip|*.run|*.tar.gz|*.tgz)
             _bc="$(bundle_compat "$file" "$name" "$dir/run-extract")"
             case "$_bc" in
                 "0 apk_on_opkg")
@@ -962,6 +993,22 @@ run_installer() {
                     fi
                 fi
                 printf '\nluci-app-run: apk exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
+                exit "$rc"
+            ) > "$log" 2>&1 &
+            ;;
+        *.tar.gz|*.tgz)
+            (
+                cd "$work" || exit 1
+                printf 'luci-app-run: started %s\n' "$now"
+                printf 'luci-app-run: extracting tar.gz package %s\n\n' "$file"
+                mkdir -p "$work/unpacked"
+                if tar -xzf "$file" -C "$work/unpacked" 2>/dev/null; then
+                    install_packages_in "$work/unpacked"
+                    rc=$?
+                else
+                    rc=1
+                fi
+                printf '\nluci-app-run: exited with status %s at %s\n' "$rc" "$(date '+%Y-%m-%d %H:%M:%S')"
                 exit "$rc"
             ) > "$log" 2>&1 &
             ;;
