@@ -223,7 +223,10 @@ var CSS = [
 	'.run-log .tl-warn{color:#e3b341}',
 	'.run-log .tl-ok{color:#6bd18a}',
 	'.run-log .tl-dim{color:#7f8794}',
-	'.run-log .log-empty{color:#7f8794}'
+	'.run-log .log-empty{color:#7f8794}',
+	'.run-log::selection,.run-log *::selection{background:#2563eb;color:#fff}',
+	'.run-spin{width:11px;height:11px;border-radius:50%;border:2px solid rgba(138,147,166,.35);border-top-color:#2563eb;display:inline-block;vertical-align:-1px;margin-right:6px;animation:run-spin .7s linear infinite}',
+	'@keyframes run-spin{to{transform:rotate(360deg)}}'
 ].join('\n');
 
 /* GitHub octicon mark-github, inline data URI */
@@ -781,7 +784,9 @@ return view.extend({
 		chkBtn.addEventListener('click', function (ev) {
 			ev.preventDefault();
 			chkBtn.setAttribute('disabled', '');
-			chkBtn.textContent = _('chk_busy');
+			chkBtn.innerHTML = '';
+			chkBtn.appendChild(E('span', { class: 'run-spin' }));
+			chkBtn.appendChild(document.createTextNode(_('chk_busy')));
 			checkUpdate(1).then(function (r) {
 				chkBtn.removeAttribute('disabled');
 				chkBtn.textContent = _('chk_update');
