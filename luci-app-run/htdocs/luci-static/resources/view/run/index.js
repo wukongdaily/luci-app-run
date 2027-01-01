@@ -75,6 +75,7 @@ function getDefaultText(key) {
 		'chk_busy': '检查中…',
 		'chk_latest': '✅ 当前已是最新版本 %s，无需升级。',
 		'chk_fail': '检查更新失败，请确认路由器能访问外网后重试。',
+		'err_checksum': 'SHA-256 校验不匹配：下载的文件与官方清单不一致，已停止安装。可能是传输损坏或镜像异常，请稍后重试。',
 		'upd_now': '立即升级',
 		'upd_skip': '不再提醒',
 		'upd_confirm': '检测到新版本 %s（当前 %s）。\n\n将自动下载并安装升级，期间页面会短暂断开，升级完成后自动刷新，无需手动操作。\n下载失败时会建议切换国内加速。',
@@ -250,7 +251,7 @@ var precheckRun = rpc.declare({
 var runInstaller = rpc.declare({
 	object: 'luci-app-run',
 	method: 'run',
-	params: ['id', 'args']
+	params: ['id', 'args', 'sha256']
 });
 
 var getStatus = rpc.declare({
@@ -913,6 +914,7 @@ return view.extend({
 									return;
 								}
 								self.upgrading = true;
+								self.upgradeSha = (self.capabilities && self.capabilities.apk) ? (r.sha256_apk || '') : (r.sha256_ipk || '');
 								self.startDownload(url);
 							}
 						}, _('upd_now'))
@@ -1201,7 +1203,7 @@ return view.extend({
 			}
 			/* 预检通过或预检本身异常(放行不误杀) */
 			els.stText.textContent = _('starting');
-			return runInstaller(self.currentUploadId, args || '');
+			return runInstaller(self.currentUploadId, args || '', self.upgradeSha || '');
 		}).then(function (res) {
 			if (res && res.error) {
 				if (res.error === 'ERR_NO_OPKG') {
@@ -1211,6 +1213,12 @@ return view.extend({
 				} else if (res.error === 'ERR_NO_APK') {
 					self.active = false;
 					showTipModal(_('err_no_apk'));
+					return;
+				} else if (res.error === 'ERR_CHECKSUM') {
+					self.active = false;
+					self.upgrading = false;
+					self.upgradeSha = null;
+					showTipModal(_('err_checksum'));
 					return;
 				} else if (res.error === 'ERR_ANDROID_APK') {
 					self.active = false;
@@ -1647,6 +1655,7 @@ return view.extend({
 
 				if (self.upgrading) {
 					self.upgrading = false;
+					self.upgradeSha = null;
 					if (_ok) {
 						showTipModal(_('upd_done'));
 						setTimeout(function () { window.location.reload(); }, 3200);

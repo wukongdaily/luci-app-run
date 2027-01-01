@@ -279,7 +279,8 @@ method_list() {
 	},
 	"run": {
 		"id": "String",
-		"args": "String"
+		"args": "String",
+		"sha256": "String"
 	},
 	"status": {},
 	"read_log": {
@@ -741,6 +742,7 @@ run_installer() {
     load_input
     get_string id
     get_string args
+    get_string sha256
     
     valid_id "$id" || { json_error "Invalid upload id"; return; }
     
@@ -749,6 +751,15 @@ run_installer() {
     [ -d "$dir" ] || { json_error "Unknown upload id"; return; }
     name="$(cat "$dir/name" 2>/dev/null)"
     file="$dir/$name"
+    
+    # SHA-256 校验(在线升级链路传入):不匹配直接拒绝,防镜像/传输被篡改
+    if [ -n "$sha256" ] && [ -f "$file" ]; then
+        _actual="$(sha256sum "$file" 2>/dev/null | awk '{print $1}')"
+        if [ "$_actual" != "$sha256" ]; then
+            json_error "ERR_CHECKSUM"
+            return
+        fi
+    fi
     
     read_state
     if [ -n "$PID" ] && ! is_running "$PID"; then
@@ -906,8 +917,9 @@ check_update() {
     local cur latest="" note="" u_ipk="" u_apk="" tmp ok via="" src=""
     local CACHE="$RUN_DIR/update-cache.json" STAMP="$RUN_DIR/update-cache.ts" FAILTS="$RUN_DIR/update-fail.ts"
     # 大陆网络下 raw.githubusercontent 常不可达/限流: 直连 -> gh-proxy -> jsDelivr 依次回退
+    local PAGES="https://wukongdaily.github.io/luci-app-run/update.json"
     local RAW="https://raw.githubusercontent.com/wukongdaily/luci-app-run/dev/update/luci-app-run.json"
-    local JSONURLS="$RAW|https://gh-proxy.com/$RAW|https://cdn.jsdelivr.net/gh/wukongdaily/luci-app-run@dev/update/luci-app-run.json"
+    local JSONURLS="$PAGES|$RAW|https://gh-proxy.com/$RAW|https://cdn.jsdelivr.net/gh/wukongdaily/luci-app-run@dev/update/luci-app-run.json"
     cur="$(awk -v p="luci-app-run" '/^P:/{cur=(substr($0,3)==p)} cur&&/^V:/{print substr($0,3);exit}' /lib/apk/db/installed 2>/dev/null)"
     [ -n "$cur" ] || cur="$(opkg list-installed 2>/dev/null | awk '$1=="luci-app-run"{print $3;exit}')"
 
@@ -970,6 +982,8 @@ check_update() {
         # 包不分架构(all),release 资产两个 URL 全平台通用
         json_get_var u_ipk ipk
         json_get_var u_apk apk
+        json_get_var s_ipk sha256_ipk
+        json_get_var s_apk sha256_apk
     fi
 
     json_init
@@ -983,6 +997,8 @@ check_update() {
             json_add_string note "$note"
             json_add_string url_ipk "$u_ipk"
             json_add_string url_apk "$u_apk"
+            [ -n "$s_ipk" ] && json_add_string sha256_ipk "$s_ipk"
+            [ -n "$s_apk" ] && json_add_string sha256_apk "$s_apk"
     fi
     json_dump
 }

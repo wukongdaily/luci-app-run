@@ -94,7 +94,8 @@
   "chk_update": "检查更新",
   "chk_busy": "检查中…",
   "chk_latest": "✅ 当前已是最新版本 %s，无需升级。",
-  "chk_fail": "检查更新失败，请确认路由器能访问外网后重试。"
+  "chk_fail": "检查更新失败，请确认路由器能访问外网后重试。",
+  "err_checksum": "SHA-256 校验不匹配：下载的文件与官方清单不一致，已停止安装。可能是传输损坏或镜像异常，请稍后重试。"
  },
  "en": {
   "title": "Software Installer",
@@ -191,6 +192,7 @@
   "chk_update": "Check for updates",
   "chk_busy": "Checking…",
   "chk_latest": "✅ You are on the latest version %s. No upgrade needed.",
-  "chk_fail": "Update check failed. Make sure the router has internet access and try again."
+  "chk_fail": "Update check failed. Make sure the router has internet access and try again.",
+  "err_checksum": "SHA-256 mismatch: the downloaded file does not match the official manifest. Installation was stopped. The transfer may be corrupted or the mirror tampered - please retry later."
  }
 }

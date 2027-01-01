@@ -115,17 +115,22 @@ jobs:
           bn=${ipk%.ipk}; ver=${bn#luci-app-run_}; ver=${ver%_all-*}; rel=${bn##*_all-}
           full="$ver-$rel"
           echo "release version: $full"
-          GITHUB_REPO="${{ github.repository }}" TAG="${{ steps.tag.outputs.tag }}" IPK="$ipk" APK="$apk" FULL="$full" python3 - <<'PYEOF'
+          SHA_IPK=$(sha256sum "dist/$ipk" | cut -d" " -f1)
+          SHA_APK=$(sha256sum "dist/$apk" | cut -d" " -f1)
+          PAGES_BASE="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/update/"
+          PAGES_BASE="$PAGES_BASE" IPK="$ipk" APK="$apk" FULL="$full" SHA_IPK="$SHA_IPK" SHA_APK="$SHA_APK" python3 - <<'PYEOF'
           import json, os
           p = 'update/luci-app-run.json'
           d = json.load(open(p, encoding='utf-8'))
-          base = "https://github.com/%s/releases/download/%s/" % (os.environ['GITHUB_REPO'], os.environ['TAG'])
+          base = os.environ['PAGES_BASE']
           d['version'] = os.environ['FULL']
           d['ipk'] = base + os.environ['IPK']
           d['apk'] = base + os.environ['APK']
+          d['sha256_ipk'] = os.environ['SHA_IPK']
+          d['sha256_apk'] = os.environ['SHA_APK']
           json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
           open(p, 'a', encoding='utf-8').write('\n')
-          print('json updated:', d['version'])
+          print('json updated:', d['version'], '(pages urls + sha256)')
           PYEOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -1,45 +1,76 @@
 name: Deploy Preview Page (GitHub Pages)
 
-# 把 preview/ 目录发布为 GitHub Pages 界面演示站。
-# 仓库 Settings → Pages → Source 已设为 GitHub Actions。
-# 上线地址: https://wukongdaily.github.io/luci-app-run/
+# 发布 preview/ 为演示站,并镜像 update.json + 升级安装包到 Pages:
+#   https://wukongdaily.github.io/luci-app-run/update.json
+#   https://wukongdaily.github.io/luci-app-run/update/<pkg>.ipk|.apk
+# 触发:preview/update 内容变更、或 build-apk-fast 跑完(带最新产物)。
+# 拆 build/deploy 两个 job:规避 upload-pages-artifact 与 deploy-pages 同 job 的上游竞态(#451)。
 
 on:
   push:
     branches: [dev]
     paths:
       - 'preview/**'
+      - 'update/**'
       - '.github/workflows/deploy-preview-pages.yml'
+  workflow_run:
+    workflows: ["Build ipk+apk Fast (no SDK)"]
+    types: [completed]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
-# 同一时间只保留最新一次部署,旧任务自动取消
 concurrency:
   group: github-pages
   cancel-in-progress: true
 
 jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || 'dev' }}
+
+      - name: Assemble site
+        run: |
+          mkdir -p site/update
+          cp -r preview/. site/
+          cp update/luci-app-run.json site/update.json
+          ls -la site
+
+      - name: Fetch latest packages
+        uses: actions/download-artifact@v6
+        with:
+          name: luci-app-run-packages
+          run-id: latest
+          path: site/update
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+
+      - name: Show staged files
+        run: ls -la site/update && head -3 site/update.json
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
   deploy:
+    needs: build
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: preview
-
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
