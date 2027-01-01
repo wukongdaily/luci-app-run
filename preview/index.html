@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>软件安装器 · 界面在线预览 (luci-app-run)</title>
-<meta name="description" content="luci-app-run（软件安装器）最新版 LuCI 界面交互演示：拖入即装、从网络下载、.zip 合集、彩色日志、覆盖安装复核。">
+<meta name="description" content="luci-app-run（软件安装器）最新版 LuCI 界面交互演示：拖入即装、从网络下载、.zip / .tar.gz 合集、彩色日志、覆盖安装复核。">
 <script type="text/javascript">
 (function(c,l,a,r,i,t,y){
   c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -87,6 +87,7 @@
     <button class="btn" data-track="demo_ipk" onclick="demo('ipk')">.ipk 安装包</button>
     <button class="btn" data-track="demo_apk" onclick="demo('apk')">.apk 安装包</button>
     <button class="btn" data-track="demo_zip" onclick="demo('zip')">.zip 安装包合集</button>
+    <button class="btn" data-track="demo_tgz" onclick="demo('tgz')">.tar.gz 安装包合集</button>
     <button class="btn" data-track="demo_replace" onclick="demo('replace')">覆盖安装(演示复核)</button>
     <button class="btn" data-track="demo_fail" onclick="demo('fail')">失败脚本(演示红色标记)</button>
     <button class="btn" data-track="demo_apkrun" onclick="demo('apkrun')">apk run包@24系统(演示预检拦截)</button>
@@ -116,13 +117,13 @@
     <div class="dz" id="dz" data-track="dropzone_click">
       <span class="ic">↲</span>
       <div class="m1" id="dzm">拖入文件，或点击从电脑选择</div>
-      <div class="m2">支持 .run / .sh / .ipk / .apk / .zip，最大 256 MiB · 上传完成后自动执行</div>
+      <div class="m2">支持 .run / .sh / .ipk / .apk / .zip / .tar.gz，最大 256 MiB · 上传完成后自动执行</div>
       <div id="dzf"></div>
     </div>
     <div class="pbar" id="pt"><div class="pfill" id="pf"></div></div>
     <div class="pmeta" id="pm"><span id="pn"></span><span id="pp">0%</span></div>
     <div class="btns">
-      <button class="btn dl" data-track="btn_download" onclick="openDl()">从网络下载 .run / .zip / .ipk / .apk</button>
+      <button class="btn dl" data-track="btn_download" onclick="openDl()">从网络下载 .run / .zip / .tar.gz / .ipk / .apk</button>
       <button class="btn red" data-track="btn_clean" onclick="clean()">清理</button>
     </div>
     <div class="st"><span class="dot" id="sd"></span><span id="sx">就绪。拖入文件即可，上传完成后自动执行。</span></div>
@@ -146,7 +147,7 @@
 
 <div class="mask" id="m-tip"><div class="modal"><h3>温馨提示</h3><p class="mh" id="tip"></p><div class="mf"><button class="btn" data-track="tip_ack" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="hide('m-tip')">我知道了</button></div></div></div>
 <div class="mask" id="m-args"><div class="modal"><h3>脚本参数</h3><input id="argi" placeholder="您可以输入脚本参数（如 -q -h），留空直接回车即可执行"><div class="mh">参数将以空格分隔传给脚本</div><div class="mf"><button class="btn" data-track="args_cancel" onclick="cancelArgs()">取消</button><button class="btn" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-track="args_ok" onclick="okArgs()">执行</button></div></div></div>
-<div class="mask" id="m-dl"><div class="modal"><h3>从网络下载</h3><input id="url" placeholder="请输入 .run / .zip / .ipk / .apk 文件的下载地址"><div class="mh">支持 .run 脚本、.zip 安装包合集、单个 .ipk / .apk 包。GitHub 地址会提示一键加速。</div><div class="mf"><button class="btn" data-track="dl_cancel" onclick="hide('m-dl')">取消</button><button class="btn" data-track="dl_ok" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="okDl()">确定</button></div></div></div>
+<div class="mask" id="m-dl"><div class="modal"><h3>从网络下载</h3><input id="url" placeholder="请输入 .run / .zip / .tar.gz / .ipk / .apk 文件的下载地址"><div class="mh">支持 .run 脚本、.zip / .tar.gz 安装包合集、单个 .ipk / .apk 包。GitHub 地址会提示一键加速。</div><div class="mf"><button class="btn" data-track="dl_cancel" onclick="hide('m-dl')">取消</button><button class="btn" data-track="dl_ok" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="okDl()">确定</button></div></div></div>
 
 <script>
 'use strict';
@@ -256,18 +257,19 @@ dz.addEventListener('click',function(){if(running){showTip('当前有任务正�
 dz.addEventListener('drop',function(ev){if(ev.dataTransfer.files.length)handle({name:ev.dataTransfer.files[0].name,size:ev.dataTransfer.files[0].size})});
 
 function demo(k){
-  var map={run:'openwrt-firmware-patch.run',sh:'install-tailscale.sh',ipk:'smartdns-1.7.8_all.ipk',apk:'luci-app-run-2026.12.31-r33.apk',zip:'cool-tools.zip',replace:'luci-app-run-2026.12.31-r33.apk',fail:'broken-script.sh',exe:'photo_2026.exe',android:'com.example.game.apk',apkrun:'25-argon-2.4.3_aarch64_generic.run',ipkzip:'legacy-tools.zip'};
+  var map={run:'openwrt-firmware-patch.run',sh:'install-tailscale.sh',ipk:'smartdns-1.7.8_all.ipk',apk:'luci-app-run-2026.12.31-r33.apk',zip:'cool-tools.zip',tgz:'openwrt-24.10-x86_64.tar.gz',replace:'luci-app-run-2026.12.31-r33.apk',fail:'broken-script.sh',exe:'photo_2026.exe',android:'com.example.game.apk',apkrun:'25-argon-2.4.3_aarch64_generic.run',ipkzip:'legacy-tools.zip'};
   if(k==='replace'){replaceDemo();return}
   if(k==='fail'){failDemo();return}
   handle({name:map[k],size:2487321,android:(k==='android'),bundle:(k==='apkrun'?'apk':(k==='ipkzip'?'ipk':null))});
 }
 function handle(file){
   if(running){showTip('当前有任务正在执行，请等待完成后再选择新文件。');return}
-  var ext='.'+file.name.split('.').pop().toLowerCase();
-  if(['.run','.sh','.ipk','.apk','.zip'].indexOf(ext)===-1){
+  var lower=file.name.toLowerCase();
+  var ext=(lower.endsWith('.tar.gz'))?'.tar.gz':'.'+lower.split('.').pop();
+  if(['.run','.sh','.ipk','.apk','.zip','.tar.gz','.tgz'].indexOf(ext)===-1){
     st('err','不支持的文件格式：'+file.name);
     track('blocked_ext');
-    showTip('这个文件的格式（'+ext+'）不支持。\n\n只支持以下 5 种文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包\n· .zip —— 安装包合集压缩包（自动逐个装里面的 .ipk/.apk）');return}
+    showTip('这个文件的格式（'+ext+'）不支持。\n\n只支持以下文件：\n· .run 和 .sh —— 脚本，上传后直接运行\n· .ipk —— 老版本 OpenWrt（24 及更早）的安装包\n· .apk —— 新版本 OpenWrt（25 系列）的安装包\n· .zip / .tar.gz —— 安装包合集压缩包（自动逐个装里面的 .ipk/.apk）');return}
   if(file.android){
     st('err','这是安卓手机的 .apk，不是路由器安装包');track('blocked_android_apk');
     showTip('这个 .apk 是给安卓手机/平板安装的应用，不是路由器的安装包。\n\n安卓和 OpenWrt 25 都用 .apk 后缀，但内容完全不同。请确认这个文件是从软件作者的路由器版本页面下载的 OpenWrt .apk 包（通常形如 软件名-版本号.apk）。');return}
@@ -310,7 +312,7 @@ function cancelArgs(){hide('m-args');dzm.textContent='文件已上传，可重�
 function openDl(){document.getElementById('m-dl').classList.add('show');document.getElementById('url').focus()}
 function okDl(){
   var u=document.getElementById('url').value.trim();
-  if(!/\.(run|zip|ipk|apk)($|\?)/i.test(u)){showTip('这个链接结尾不是 .run / .zip / .ipk / .apk，请检查下载地址。');return}
+  if(!/\.(tar\.gz|tgz|run|zip|ipk|apk)($|\?)/i.test(u)){showTip('这个链接结尾不是 .run / .zip / .tar.gz / .ipk / .apk，请检查下载地址。');return}
   hide('m-dl');
   if(/github\.com/i.test(u)){showTip('检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n本演示将模拟点击「⚡ 加速下载」（真实界面里会自动拼接 gh-proxy.com 前缀）。');track('dl_gh_hint')}
   clearLog();running=true;
@@ -330,9 +332,9 @@ function okDl(){
 function run(name,ext,args){
   track('auto_run_'+ext.slice(1));clearLog();running=true;st('run','安装器正在运行…');
   writeChunk('luci-app-run: started 2026-12-30 15:20:00\n');
-  var verb=(ext==='.ipk'||ext==='.apk')?'installing apk package /tmp/luci-app-run/uploads/x/':(ext==='.zip')?'extracting zip bundle /tmp/luci-app-run/uploads/x/':'executing /tmp/luci-app-run/uploads/x/';
+  var verb=(ext==='.ipk'||ext==='.apk')?'installing apk package /tmp/luci-app-run/uploads/x/':(ext==='.zip')?'extracting zip bundle /tmp/luci-app-run/uploads/x/':(ext==='.tar.gz'||ext==='.tgz')?'extracting tar.gz bundle /tmp/luci-app-run/uploads/x/':'executing /tmp/luci-app-run/uploads/x/';
   writeChunk('luci-app-run: '+verb+name+(args?' '+args:'')+'\n\n');
-  stream(ext==='.zip'?'zip':(ext==='.ipk'||ext==='.apk')?'pkg':'script');
+  stream(ext==='.zip'?'zip':(ext==='.tar.gz'||ext==='.tgz')?'tgz':(ext==='.ipk'||ext==='.apk')?'pkg':'script');
 }
 function replaceDemo(){
   if(running){showTip('上一个任务还在执行中。');return}
@@ -366,7 +368,8 @@ function prog(p){var b='######'.repeat(Math.max(1,Math.floor(p/4)));return '\r  
 function stream(kind){
   var L=[],i=0;
   if(kind==='wget'){L.push('Connecting to downloads.example.com [1.2.3.4]:443...\nconnected.\n');for(var p=0;p<=100;p+=4)L.push(prog(p));L.push('\nsaved\nverifying sha256 ... \x1b[32mOK\x1b[0m\nupgrading firmware ...\n\x1b[1;32mupgrade finished, rebooting in 5s\x1b[0m\n');}
-  else if(kind==='zip'){L.push('unzip: 3 packages found\n\n');L.push('--- [ipk] smartdns-1.7.8_all.ipk ---\n');L.push('\x1b[32mpackage installed successfully.\x1b[0m\n');L.push('--- [apk] luci-app-openclash-0.46.07.apk ---\n');L.push('\x1b[32m(2/2) Installing luci-app-openclash\x1b[0m\n');L.push('luci-app-run: skip game-helper.apk (looks like an Android app)\n');L.push('\nluci-app-run: archive summary: total=3 ok=2 failed=0 skipped=1\n');}
+  else if(kind==='tgz'){L.push('tar -tzf: 2 packages found\n\n');L.push('--- [ipk] luci-app-partexp_2.0.5-r20260318_all.ipk ---\n');L.push('\x1b[32mpackage installed successfully.\x1b[0m\n');L.push('--- [ipk] luci-i18n-partexp-zh-cn_25.355.34625~38e15b6_all.ipk ---\n');L.push('\x1b[32mpackage installed successfully.\x1b[0m\n');L.push('\nluci-app-run: archive summary: total=2 ok=2 failed=0 skipped=0\n');}
+	else if(kind==='zip'){L.push('unzip: 3 packages found\n\n');L.push('--- [ipk] smartdns-1.7.8_all.ipk ---\n');L.push('\x1b[32mpackage installed successfully.\x1b[0m\n');L.push('--- [apk] luci-app-openclash-0.46.07.apk ---\n');L.push('\x1b[32m(2/2) Installing luci-app-openclash\x1b[0m\n');L.push('luci-app-run: skip game-helper.apk (looks like an Android app)\n');L.push('\nluci-app-run: archive summary: total=3 ok=2 failed=0 skipped=1\n');}
   else if(kind==='pkg'){L.push('Downloading package dependency list ...\n');for(var q=0;q<=100;q+=5)L.push(prog(q));L.push('\n\x1b[32m[OK]\x1b[0m Configuring smartdns ...\nWARNING: deprecated option "old_style" found\n');L.push('\x1b[31m * satisfy_dependencies_for: Cannot satisfy dependency libopenssl-conf\x1b[0m\n');L.push('auto retry with mirror 2 ...\n\x1b[32mpackage installed successfully.\x1b[0m\n');}
   else{L.push('[step 1/3] checking arch ... \x1b[32mok\x1b[0m\n');for(var r=0;r<=100;r+=5)L.push(prog(r));L.push('\n[step 2/3] patching configs\nwriting /etc/config/ddns ... done\n');L.push('\x1b[33mwarning: backup file not found, skipping restore\x1b[0m\n');L.push('[step 3/3] restart services\n\x1b[1;32mall done\x1b[0m\n');}
   if(tm)clearInterval(tm);
