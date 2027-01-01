@@ -635,14 +635,17 @@ bundle_compat() {
             ;;
         *.run)
             if head -c 262144 "$_bf" 2>/dev/null | grep -aq -e '--noexec' -e 'makeself'; then
-                _tmp="$RUN_DIR/precheck.$$"
-                mkdir -p "$_tmp" 2>/dev/null || { printf 'unknown'; return; }
-                if sh "$_bf" --target "$_tmp" --noexec >/dev/null 2>&1; then
+                # 复用持久解包目录(precheck 已解过则零开销),不再二次全量解包
+                _xt="$_bd"
+                [ -n "$_xt" ] || _xt="$RUN_DIR/precheck.$$"
+                mkdir -p "$_xt" 2>/dev/null || { printf 'unknown'; return; }
+                if [ -n "$(ls -A "$_xt" 2>/dev/null)" ] || sh "$_bf" --target "$_xt" --noexec >/dev/null 2>&1; then
                     _listed=1
-                    _n_ipk="$(find "$_tmp" -type f -name '*.ipk' 2>/dev/null | wc -l | tr -d ' ')"
-                    _n_apk="$(find "$_tmp" -type f -name '*.apk' 2>/dev/null | wc -l | tr -d ' ')"
+                    _found="$(find "$_xt" -type f \( -name '*.ipk' -o -name '*.apk' \) 2>/dev/null)"
+                    _n_ipk="$(printf '%s\n' "$_found" | grep -c '\.ipk$' || true)"
+                    _n_apk="$(printf '%s\n' "$_found" | grep -c '\.apk$' || true)"
                 fi
-                rm -rf "$_tmp"
+                [ "$_xt" = "$RUN_DIR/precheck.$$" ] && rm -rf "$_xt"
             fi
             ;;
         *) printf '1 '; printf 'n/a'; return ;;
@@ -764,9 +767,10 @@ precheck() {
                 mkdir -p "$_xt" 2>/dev/null || { json_error "Unable to create temp directory"; return; }
                 if [ -n "$(ls -A "$_xt" 2>/dev/null)" ] || sh "$file" --target "$_xt" --noexec >/dev/null 2>&1; then
                     listed=1
-                    n_ipk="$(find "$_xt" -type f -name '*.ipk' 2>/dev/null | wc -l | tr -d ' ')"
-                    n_apk="$(find "$_xt" -type f -name '*.apk' 2>/dev/null | wc -l | tr -d ' ')"
-                    find "$_xt" -type f -name 'luci-app-run*' 2>/dev/null | grep -q . && _self=1
+                    _found="$(find "$_xt" -type f \( -name '*.ipk' -o -name '*.apk' -o -name 'luci-app-run*' \) 2>/dev/null)"
+                    n_ipk="$(printf '%s\n' "$_found" | grep -c '\.ipk$' || true)"
+                    n_apk="$(printf '%s\n' "$_found" | grep -c '\.apk$' || true)"
+                    printf '%s\n' "$_found" | grep -q 'luci-app-run' && _self=1
                 fi
             fi
             ;;
