@@ -3,7 +3,11 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-run
 # 日期制版本号：构建即发布，用户凭日期即可判断新旧
 PKG_VERSION:=$(shell date -u +%Y.%m.%d)
-PKG_RELEASE:=49
+<<<<<<< HEAD
+PKG_RELEASE:=50
+=======
+PKG_RELEASE:=50
+>>>>>>> a9c61f7 (r48: fix fresh-fetch branch never parsing the manifest (src URL was used as file path) - the real reason devices kept reporting 'already latest'; all three sources now parse from CACHE uniformly)
 
 LUCI_TITLE:=LuCI support for running installers and packages
 LUCI_DESCRIPTION:=Upload and execute .run, .sh, .ipk and .apk files from LuCI.

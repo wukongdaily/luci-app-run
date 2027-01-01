@@ -969,12 +969,9 @@ check_update() {
     [ -n "$tmp" ] && rm -f "$tmp"
 
     # 注意:jshn 读写共用全局状态,必须"先提取变量、后 json_init 构建响应"
+    # 新鲜拉取成功时已 cp 到 CACHE,cache/stale/新鲜 三种来源统一从 CACHE 解析
     local SRCFILE=""
-    case "$src" in
-        cache|stale) SRCFILE="$CACHE" ;;
-        "") ;;
-        *) SRCFILE="$src" ;;
-    esac
+    [ -n "$src" ] && SRCFILE="$CACHE"
     if [ -n "$SRCFILE" ] && [ -s "$SRCFILE" ]; then
         json_load "$(cat "$SRCFILE" 2>/dev/null)" >/dev/null 2>&1
         json_get_var latest version
