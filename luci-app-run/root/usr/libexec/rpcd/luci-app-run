@@ -429,8 +429,8 @@ download_run() {
     filename="${filename%%\?*}"
     
     case "$filename" in
-        *.run|*.zip|*.tar.gz|*.tgz|*.ipk|*.apk) ;;
-        *) json_error "Only .run, .zip, .tar.gz, .ipk and .apk files are supported for download"; return ;;
+        *.run|*.sh|*.zip|*.tar.gz|*.tgz|*.ipk|*.apk) ;;
+        *) json_error "Only .run, .sh, .zip, .tar.gz, .ipk and .apk files are supported for download"; return ;;
     esac
     
     read_state
@@ -480,6 +480,11 @@ download_run() {
         printf '\nluci-app-run: download completed (%s) at %s\n' "$(fmt_size "${dlsz:-0}")" "$(date '+%Y-%m-%d %H:%M:%S')"
         
         case "$filename" in
+            *.sh)
+                printf '\nluci-app-run: executing shell script %s\n\n' "$file"
+                PATH="$SHIM_DIR:$PATH" sh "$file"
+                rc=$?
+                ;;
             *.tar.gz|*.tgz)
                 printf '\nluci-app-run: extracting tar.gz package\n\n'
                 mkdir -p "$dir/unpacked"
@@ -534,8 +539,8 @@ download_start() {
     filename="${url##*/}"
     filename="${filename%%\?*}"
     case "$filename" in
-        *.run|*.zip|*.tar.gz|*.tgz|*.ipk|*.apk) ;;
-        *) json_error "Only .run, .zip, .tar.gz, .ipk and .apk files are supported for download"; return ;;
+        *.run|*.sh|*.zip|*.tar.gz|*.tgz|*.ipk|*.apk) ;;
+        *) json_error "Only .run, .sh, .zip, .tar.gz, .ipk and .apk files are supported for download"; return ;;
     esac
 
     read_state

@@ -125,7 +125,7 @@ function getDefaultText(key) {
 		'cancel': '取消',
 		'confirm': '执行',
 		'auto_cleaned': '执行完毕，已自动清理临时文件。',
-		'download_run': '从网络下载 .run / .zip / .tar.gz / .ipk / .apk',
+		'download_run': '从网络下载 .run / .sh / .zip / .tar.gz / .ipk / .apk',
 		'download_starting': '正在发起下载…',
 		'downloading_pct': '正在下载 %s：%s',
 		'download_done_run': '下载完成，开始执行…',
@@ -147,10 +147,10 @@ function getDefaultText(key) {
 		'fail_marker': '—— 执行失败 ❌（退出码 %s）——',
 		'cancel_download': '取消下载',
 		'err_busy': '上一个任务还在执行中。\n\n请等它跑完，或点右侧「清理」按钮结束当前任务后再试。',
-		'download_url': '请输入 .run / .zip / .tar.gz / .ipk / .apk 文件的下载地址',
-		'download_note': '支持 .run 脚本、.zip / .tar.gz 安装包合集、单个 .ipk / .apk 包',
+		'download_url': '请输入 .run / .sh / .zip / .tar.gz / .ipk / .apk 文件的下载地址',
+		'download_note': '支持 .run / .sh 脚本、.zip / .tar.gz 安装包合集、单个 .ipk / .apk 包',
 		'downloading': '正在下载...',
-		'only_run': '这个链接结尾不是 .run / .zip / .tar.gz / .ipk / .apk，请检查下载地址。',
+		'only_run': '这个链接结尾不是 .run / .sh / .zip / .tar.gz / .ipk / .apk，请检查下载地址。',
 		'copy_log': '复制',
 		'copied': '已复制 ✓',
 		'gh_slow_hint': '检测到这是 GitHub 下载地址，国内网络直连可能很慢或失败。\n\n建议使用加速前缀下载（自动拼接 https://gh-proxy.com/）。',
@@ -485,7 +485,7 @@ var ERROR_I18N = {
 	'Missing filename': 'err_missing_file',
 	'File is larger than 256 MiB': 'err_toobig',
 	'Only .run, .sh, .ipk, .apk, .zip and .tar.gz files are accepted': 'err_fmt',
-	'Only .run, .zip, .tar.gz, .ipk and .apk files are supported for download': 'only_run',
+	'Only .run, .sh, .zip, .tar.gz, .ipk and .apk files are supported for download': 'only_run',
 	'Unable to create upload directory': 'err_tmp',
 	'Unable to create upload file': 'err_tmp',
 	'Unable to create run directory': 'err_tmp',
@@ -730,7 +730,7 @@ return view.extend({
 				self.showInputModal(_('download_run'), _('download_url'), _('download_note'), function (value) {
 					var url = value.trim();
 					var filename = url.split('/').pop().split('?')[0];
-					if (!filename.match(/\.(tar\.gz|tgz|run|zip|ipk|apk)($|\?)/i)) {
+					if (!filename.match(/\.(tar\.gz|tgz|run|sh|zip|ipk|apk)($|\?)/i)) {
 						showTipModal(_('only_run'));
 						return;
 					}
