@@ -1731,6 +1731,12 @@ return view.extend({
 				self.active = false;
 				self.stopTimer();
 				var _ok = !self.lastExit || self.lastExit === '0';
+				/* 最终成功时,把过程中被标红的行降级为黄色警告,避免"看着失败其实成功" */
+				if (_ok) {
+					var _errs = els.log.querySelectorAll('.tl-err');
+					for (var _ei = 0; _ei < _errs.length; _ei++)
+						_errs[_ei].className = 'tl-warn';
+				}
 				var marker = _ok ? _('done_marker') : _('fail_marker', self.lastExit);
 				self.appendLogData(els.log, els.logCount, els.follow, '\n' + marker + '\n');
 				self.lastExit = null;
