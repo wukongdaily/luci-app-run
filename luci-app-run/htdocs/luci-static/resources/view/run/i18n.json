@@ -100,7 +100,8 @@
     "dg_self": "你正在把软件安装器自己降级到更旧的版本：\n\n软件包：%s\n已安装：%s\n此包：%s\n\n⚠️ 降级后，新版本里的功能（在线升级修复、检查更新等）将一并消失；若目标版本存在已知缺陷，界面可能出现异常。建议降级完成后通过命令行重新安装最新版。\n\n确定要继续吗？",
     "dg_blocked": "⛔ 目标版本 %s 过旧（r19 之前），软件安装器自身在此版本前存在已知安装缺陷（事务中断、残留状态），不允许通过界面降级安装。请改用 SSH 命令行：apk add --force-downgrade --allow-untrusted 包路径",
     "dg_confirm": "确认降级安装",
-    "dg_done": "降级完成，页面即将自动刷新"
+    "dg_done": "降级完成，页面即将自动刷新",
+    "dg_generic_confirm": "这个安装包比你已安装的版本更旧，降级安装可能不兼容。请确认后再操作。"
   },
   "en": {
     "title": "Software Installer",
@@ -203,6 +204,7 @@
     "dg_self": "You are downgrading Software Installer itself:\n\nPackage: %s\nInstalled: %s\nThis file: %s\n\n⚠️ Features from the newer version (self-update fixes, check-for-updates, etc.) will be lost; if the target version has known defects the UI may misbehave. Reinstall the latest version via command line afterwards if needed.\n\nContinue?",
     "dg_blocked": "⛔ Target version %s is too old (before r19) and has a known self-install defect (interrupted transactions, leftover state). Downgrading the installer itself through the UI is blocked. Use SSH instead: apk add --force-downgrade --allow-untrusted <file>",
     "dg_confirm": "Downgrade anyway",
-    "dg_done": "Downgrade complete - the page will refresh automatically"
+    "dg_done": "Downgrade complete - the page will refresh automatically",
+    "dg_generic_confirm": "This package is older than the version you already have. Downgrading may cause incompatibility. Please confirm before proceeding."
   }
 }
