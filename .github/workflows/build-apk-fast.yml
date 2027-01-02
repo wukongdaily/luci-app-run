@@ -38,6 +38,15 @@ jobs:
           ARGS=""
           if [ -n "${{ inputs.version }}" ]; then ARGS="$ARGS -V ${{ inputs.version }}"; fi
           if [ -n "${{ inputs.release }}" ]; then ARGS="$ARGS -r ${{ inputs.release }}"; fi
+          if [ -n "${{ secrets.APK_SIGN_KEY }}" ]; then
+            mkdir -p keys
+            printf '%s\n' "${{ secrets.APK_SIGN_KEY }}" > keys/wukongdaily-luci-app-run.rsa2048
+            printf '%s\n' "${{ secrets.APK_SIGN_CERT }}" > keys/wukongdaily-luci-app-run.crt
+            chmod 600 keys/wukongdaily-luci-app-run.rsa2048
+            echo "==> 签名密钥已从 secrets 恢复"
+          else
+            echo "==> 未配置 APK_SIGN_KEY,本次产出未签名包"
+          fi
           sh pack/mkipk.sh $ARGS
           sh pack/mkapk.sh $ARGS
           ls -la dist/
@@ -94,6 +103,7 @@ jobs:
           files: |
             dist/*.ipk
             dist/*.apk
+            keys/wukongdaily-luci-app-run.rsa2048.pub
           body: |
             <p align="left">
              <img src="https://img.shields.io/github/downloads/wukongdaily/luci-app-run/${{ steps.tag.outputs.tag }}/total?style=for-the-badge&label=%E7%B4%AF%E8%AE%A1%E4%B8%8B%E8%BD%BD&labelColor=blue&color=black"/>
@@ -187,6 +197,7 @@ jobs:
           cp -r preview/. site/
           cp update/luci-app-run.json site/update.json
           cp dist/*.ipk dist/*.apk site/update/
+          cp keys/wukongdaily-luci-app-run.rsa2048.pub site/
           ls -la site/update
 
       - name: Upload Pages artifact

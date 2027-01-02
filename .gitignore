@@ -1,3 +1,7 @@
 .DS_Store
 .apk-build/
 dist/
+
+# 签名私钥与证书绝不入库
+keys/*.rsa2048
+keys/*.crt

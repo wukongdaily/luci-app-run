@@ -158,8 +158,13 @@ if command -v apk >/dev/null 2>&1 && apk mkpkg --help >/dev/null 2>&1; then
 	echo "==> 模式: 原生 apk-tools"
 	mkdir -p "$WORK/native"
 	tar -xf "$TARF" -C "$WORK/native"
+	sigarg=""
+	if [ -f "$(dirname "$0")/../keys/wukongdaily-luci-app-run.rsa2048" ]; then
+		sigarg="--sign-key $(dirname "$0")/../keys/wukongdaily-luci-app-run.rsa2048"
+		echo "==> 签名: wukongdaily-luci-app-run.rsa2048"
+	fi
 	# shellcheck disable=SC2086
-	apk mkpkg -o "$OUTDIR/$NAME-$VERSION-r$REL.apk" \
+	apk mkpkg -o "$OUTDIR/$NAME-$VERSION-r$REL.apk" $sigarg \
 		-I "name:$NAME" -I "version:$VERSION-r$REL" -I arch:noarch \
 		-I "origin:$NAME" -I "maintainer:$MAINT" -I license:Apache-2.0 \
 		-I "url:$URLV" -I "description:$DESC" -I "depends:$DEPS" \
@@ -173,11 +178,21 @@ elif command -v docker >/dev/null 2>&1; then
 		if [ -f "$SCRIPTS/$sc" ]; then csargs="$csargs -s $sc:/work/scripts/$sc"; fi
 	done
 	# shellcheck disable=SC2086
-	docker run --rm -v "$WORK:/work" -v "$OUTDIR:/out" "$IMAGE" sh -c "
+	KEYSDIR="$(cd "$(dirname "$0")/../keys" 2>/dev/null && pwd)"
+	docker run --rm -v "$WORK:/work" -v "$OUTDIR:/out" \
+		$( [ -n "$KEYSDIR" ] && echo "-v $KEYSDIR:/keys:ro" ) \
+		"$IMAGE" sh -c "
 		set -e
 		mkdir -p /native/stage
 		tar -xf /work/$(basename "$TARF") -C /native/stage
-		apk mkpkg -o /out/$NAME-$VERSION-r$REL.apk \
+		sigarg=''
+		if [ -f /keys/wukongdaily-luci-app-run.rsa2048 ]; then
+			sigarg='--sign-key /keys/wukongdaily-luci-app-run.rsa2048'
+			echo '==> 签名: wukongdaily-luci-app-run.rsa2048'
+		else
+			echo '==> 未找到签名密钥,产出未签名包'
+		fi
+		apk mkpkg -o /out/$NAME-$VERSION-r$REL.apk $sigarg \
 			-I 'name:$NAME' \
 			-I 'version:$VERSION-r$REL' \
 			-I arch:noarch \

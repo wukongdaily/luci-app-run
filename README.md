@@ -44,6 +44,20 @@ wget -O toggle.sh https://cafe.cpolar.cn/wkdaily/cool/raw/branch/master/apk-untr
 
 在 **系统 → 软件安装器** 拖入 `.ipk` 即可；也可在 系统——软件包 页面上传安装。
 
+## 网页直装（apk 签名信任）
+
+OpenWrt 25.x 默认拒绝未签名的 apk，官方软件页上传会失败。本项目发布页附带签名公钥，贴一次即可让官方软件页直接安装我们的 apk，**全程无需 SSH**：
+
+1. 打开 [Releases](../../releases) 下载 `wukongdaily-luci-app-run.rsa2048.pub`（或访问 Pages 镜像直链）
+2. LuCI 菜单：**系统 → 管理权 → 仓库公钥**（部分固件在 系统 → 管理 → APK 公钥），粘贴公钥全文，点击添加
+3. 之后在 **系统 → 软件包 → 上传安装包** 直接上传我们的 `.apk` 即可安装
+
+> 没有"仓库公钥"页面的固件，可用一次 SSH：
+> `wget -O /etc/apk/keys/wukongdaily-luci-app-run.rsa2048.pub <公钥地址>`
+> 软件安装器自身不受影响——它始终以 `--allow-untrusted` 安装，任何包都能拖入即装。
+
+维护者：签名密钥由 `sh scripts/gen-signing-key.sh` 一次性生成，私钥保存为 GitHub secrets（`APK_SIGN_KEY` / `APK_SIGN_CERT`），CI 构建时自动签名；公钥入库并随每个 Release 与 Pages 站点发布。
+
 ## 使用 OpenWrt SDK 编译
 
 将本目录复制或软链接到 OpenWrt SDK 的 package feed 中，例如：
