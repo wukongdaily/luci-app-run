@@ -51,7 +51,7 @@ extract_zip() {
         unzip -o -q "$src" -d "$dest"
     elif command -v bsdtar >/dev/null 2>&1; then
         bsdtar -xf "$src" -C "$dest"
-    elif command -v busybox >/dev/null 2>&1 && busybox unzip -v >/dev/null 2>&1; then
+    elif busybox --list 2>/dev/null | grep -qx unzip; then
         busybox unzip -o -q "$src" -d "$dest"
     else
         printf 'luci-app-run: error: no unzip tool found on this system\n'
@@ -663,7 +663,7 @@ bundle_compat() {
                 _entries="$(unzip -Z1 "$_bf" 2>/dev/null)" && _listed=1
             elif command -v bsdtar >/dev/null 2>&1; then
                 _entries="$(bsdtar -tf "$_bf" 2>/dev/null)" && _listed=1
-            elif busybox unzip -v >/dev/null 2>&1; then
+            elif busybox --list 2>/dev/null | grep -qx unzip; then
                 _entries="$(busybox unzip -l "$_bf" 2>/dev/null | awk 'NF>=4{print $NF}')" && _listed=1
             fi
             _entries="$(printf '%s\n' "$_entries" | grep -vE '(^|/)\._' || true)"
@@ -798,7 +798,7 @@ precheck() {
                 entries="$(unzip -Z1 "$file" 2>/dev/null)" && listed=1
             elif command -v bsdtar >/dev/null 2>&1; then
                 entries="$(bsdtar -tf "$file" 2>/dev/null)" && listed=1
-            elif busybox unzip -v >/dev/null 2>&1; then
+            elif busybox --list 2>/dev/null | grep -qx unzip; then
                 entries="$(busybox unzip -l "$file" 2>/dev/null | awk 'NF>=4{print $NF}')" && listed=1
             fi
             entries="$(printf '%s\n' "$entries" | grep -vE '(^|/)\._' || true)"
