@@ -1,4 +1,4 @@
-name: Build & Release
+name: Build test
 
 on:
   workflow_dispatch:
@@ -91,7 +91,7 @@ jobs:
 
       - name: Create tag
         id: tag
-        run: echo "tag=v$(date -u +%Y.%m.%d)" >> "$GITHUB_OUTPUT"
+        run: echo "tag=test" >> "$GITHUB_OUTPUT"
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
@@ -100,9 +100,7 @@ jobs:
           name: luci-app-run ${{ steps.tag.outputs.tag }}
           files: release/*
           body: |
-            文件说明（不分架构，一个 release 全搞定）：
-            - opkg 包管理器（OpenWrt 24.10 及以下，含 KWRT / BleachWrt / QWRT 等魔改 opkg 固件）：安装 `*.ipk`
-            - apk 包管理器（OpenWrt 25 系列）：安装 `*.apk`
+            仅用于测试源码编译流程,请勿下载
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
