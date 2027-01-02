@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-run
 # 日期制版本号：构建即发布，用户凭日期即可判断新旧
 PKG_VERSION:=$(shell date -u +%Y.%m.%d)
-PKG_RELEASE:=66
+PKG_RELEASE:=67
 
 LUCI_TITLE:=LuCI support for running installers and packages
 LUCI_DESCRIPTION:=Drag-and-drop installer for LuCI: runs .run/.sh scripts, installs .ipk/.apk packages and .zip/.tar.gz bundles, with web download, format pre-check, online self-update and colorful live logs.
@@ -20,6 +20,12 @@ endef
 define Package/luci-app-run/postinst
 #!/bin/sh
 echo "$(PKG_VERSION)-r$(PKG_RELEASE)" > /tmp/luci-app-run.version
+# 自动信任本项目签名:把随包公钥放进 apk 信任目录(仅 apk 系统;卸载时不删除,
+# 避免破坏已装包之后的升级验证)。opkg 系统此段自动跳过。
+if command -v apk >/dev/null 2>&1 && [ -f /usr/share/luci-app-run/keys/wukongdaily-luci-app-run.rsa2048.pub ]; then
+    mkdir -p /etc/apk/keys
+    cp -f /usr/share/luci-app-run/keys/wukongdaily-luci-app-run.rsa2048.pub /etc/apk/keys/ 2>/dev/null || true
+fi
 # 自升级关键竞态:rpcd 是本次 apk/opkg 事务的祖先进程,立刻重启会击毙还在收尾的
 # 安装事务(表现为"执行失败")。脱离会话 + 延迟 3 秒,等日志写完、事务提交完再重启。
 if command -v setsid >/dev/null 2>&1; then
