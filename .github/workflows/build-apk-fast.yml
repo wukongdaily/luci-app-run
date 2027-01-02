@@ -116,6 +116,17 @@ jobs:
             - opkg 包管理器(OpenWrt 24.10 及以下,含 KWRT / BleachWrt 等魔改 opkg 固件):安装 `*.ipk`
             - apk 包管理器(OpenWrt 25 系列):安装 `*.apk`
 
+            ## OpenWrt 25.x 网页直装(只需设置一次)
+
+            本 Release 的 `.apk` 均已正式签名。在路由器上添加一次签名公钥后,以后**系统 → 软件包 → 上传安装包**就能直接安装,全程无需 SSH:
+
+            1. 下载本 Release 附件里的 `wukongdaily-luci-app-run.rsa2048.pub`
+            2. 打开路由器的 **系统 → 管理权 → 仓库公钥** 页面,把刚才下载的公钥文件**直接拖进输入框**,提交
+               (拖文件会以 `wukongdaily-luci-app-run.pem` 这样可读的名字保存;粘贴文本则会变成 `key_时间戳.pem`,不推荐)
+            3. 回到 **系统 → 软件包 → 上传安装包**,上传本 Release 的 `*.apk`,点安装即可通过验签
+
+            **已经装过软件安装器的用户无需任何设置——它会自动信任本项目的签名包。**
+
             由于可能存在浏览器缓存,建议使用无痕模式访问 LuCI 页面。
           prerelease: false
         env:
