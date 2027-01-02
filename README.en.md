@@ -30,7 +30,7 @@
 
 Download the right package format from the Releases page and install it as below (once installed, every third-party package can just be dragged into **System → Software Installer**).
 
-### OpenWrt 25.12.x (apk) — all through the web UI, no SSH
+### OpenWrt 25.12.x (apk signing trust) — all through the web UI, no SSH
 
 1. **Add the signing key once**: download `wukongdaily-luci-app-run.rsa2048.pub` from the Releases page, open **System → Administration → Repo Public Keys**, and **drag the key file into the input box** to submit (dragging a file saves it under a readable name like `wukongdaily-luci-app-run.pem`, while pasting text becomes `key_<timestamp>.pem`)
 2. **Install from the web**: **System → Software → Upload Package**, pick `luci-app-run-*.apk` and install (all packages published here are properly signed, so signature verification passes)
@@ -38,19 +38,9 @@ Download the right package format from the Releases page and install it as below
 
 ### OpenWrt 21 ~ 24.10 (opkg)
 
-Upload the `.ipk` on the **System → Software** page; or install it once via SSH, and from then on just drag files into **System → Software Installer**.
+Upload the `.ipk` on the **System → Software** page; from then on just drag files into **System → Software Installer**.
 
 > **Page still looks old after an upgrade?** It is browser cache, not a failed install: press **F12 → Network → tick Disable cache → reload**, or just use an incognito window.
-
-## Direct web install (apk signing trust)
-
-OpenWrt 25.x rejects unsigned apk files by default, so uploading them on the official Software page fails. Every release of this project ships its signing public key; add it once and the official page installs our apks directly, **no SSH at all**:
-
-1. Download `wukongdaily-luci-app-run.rsa2048.pub` from [Releases](../../releases) (or use the Pages mirror link)
-2. In LuCI: **System → Administration → Repo Public Keys** (some firmwares: System → Administration → APK Keys), drag the key file into the input box and submit
-3. Afterwards just upload our `.apk` under **System → Software → Upload Package** and install
-
-> The Software Installer itself is unaffected — it always installs with `--allow-untrusted`, so any package can be dragged in and installed.
 
 ## Building with the OpenWrt SDK
 
