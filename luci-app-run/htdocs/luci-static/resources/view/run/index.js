@@ -1262,6 +1262,11 @@ return view.extend({
 		if (!this.currentUploadId)
 			return;
 
+		/* dedupe: a task is already running (e.g. leaked timers racing to
+		   auto-run after download) - silently ignore the duplicate */
+		if (this.active)
+			return;
+
 		this.active = true;
 		this.autoCleanType = null;
 		this.downgrading = false;
@@ -1384,6 +1389,10 @@ return view.extend({
 		els.progressMeta.children[1].textContent = '0%';
 		els.cancelDl.style.display = '';
 		this.dlId = null;
+		if (this.dlTimer) {
+			clearInterval(this.dlTimer);
+			this.dlTimer = null;
+		}
 
 		return downloadStart(url).then(function (res) {
 			if (res && res.error)
@@ -1394,9 +1403,22 @@ return view.extend({
 			self.dlId = id;
 			els.progressMeta.children[0].textContent = res.filename || '';
 
-			self.dlTimer = setInterval(function () {
+			var handle = setInterval(function () {
+				/* leaked timers from earlier downloads must retire themselves:
+				   only the current download id owns auto-run */
+				if (self.dlId !== id) {
+					clearInterval(handle);
+					if (self.dlTimer === handle)
+						self.dlTimer = null;
+					return;
+				}
 				downloadStatus(id).then(function (s) {
-					if (!s || s.error) return;
+					if (!s || s.error) {
+						clearInterval(handle);
+						if (self.dlTimer === handle)
+							self.dlTimer = null;
+						return;
+					}
 
 					var size = s.size || 0;
 					var tot = s.total || base || 0;
@@ -1447,6 +1469,7 @@ return view.extend({
 					}
 				}).catch(function () { });
 			}, 500);
+			self.dlTimer = handle;
 		}).catch(function (err) {
 			if (self.dlTimer) {
 				clearInterval(self.dlTimer);
