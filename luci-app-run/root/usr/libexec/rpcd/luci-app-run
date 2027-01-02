@@ -660,7 +660,9 @@ bundle_compat() {
             ;;
         *.zip)
             if command -v unzip >/dev/null 2>&1; then
-                _entries="$(unzip -Z1 "$_bf" 2>/dev/null)" && _listed=1
+                _entries="$(unzip -Z1 "$_bf" 2>/dev/null)"
+                [ -n "$_entries" ] || _entries="$(unzip -l "$_bf" 2>/dev/null | awk 'NF>=4{print $NF}')"
+                [ -n "$_entries" ] && _listed=1
             elif command -v bsdtar >/dev/null 2>&1; then
                 _entries="$(bsdtar -tf "$_bf" 2>/dev/null)" && _listed=1
             elif busybox --list 2>/dev/null | grep -qx unzip; then
@@ -795,7 +797,11 @@ precheck() {
         *.zip)
             entries=""
             if command -v unzip >/dev/null 2>&1; then
-                entries="$(unzip -Z1 "$file" 2>/dev/null)" && listed=1
+                # Info-ZIP 用 -Z1;OpenWrt 的 /usr/bin/unzip 常是 busybox 软链(不支持 -Z1),
+                # 列表为空时退回 -l + awk 解析(两种实现都兼容)
+                entries="$(unzip -Z1 "$file" 2>/dev/null)"
+                [ -n "$entries" ] || entries="$(unzip -l "$file" 2>/dev/null | awk 'NF>=4{print $NF}')"
+                [ -n "$entries" ] && listed=1
             elif command -v bsdtar >/dev/null 2>&1; then
                 entries="$(bsdtar -tf "$file" 2>/dev/null)" && listed=1
             elif busybox --list 2>/dev/null | grep -qx unzip; then
