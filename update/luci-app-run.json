@@ -1,8 +1,8 @@
 {
-  "version": "2027.01.02-r67",
+  "version": "2027.01.02-r68",
   "note": "apk 正式签名，贴公钥后官方软件页可直装 · 更新日志详见 https://github.com/wukongdaily/luci-app-run/releases",
-  "ipk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run_2027.01.02_all-r67.ipk",
-  "apk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run-2027.01.02-r67.apk",
-  "sha256_ipk": "035a57c4032eb64828c790b28e4bad35acb35e18a76f0d7276d575ebc828bca4",
-  "sha256_apk": "90444994943fbdebccf04c2b03fe02eaff76602eeec6f48ca1d42b2bcc7a1a96"
+  "ipk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run_2027.01.02_all-r68.ipk",
+  "apk": "https://wukongdaily.github.io/luci-app-run/update/luci-app-run-2027.01.02-r68.apk",
+  "sha256_ipk": "0689160e44e880c4416005207b7f46a337a3fc4a9850d5208048fec420afd07c",
+  "sha256_apk": "077f6a0f001ff781257d4432b711e3a28e417dcd799fc7e14a8b382e3c1680d0"
 }
