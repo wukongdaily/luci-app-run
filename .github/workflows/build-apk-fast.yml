@@ -127,7 +127,8 @@ jobs:
 
             **已经装过软件安装器的用户无需任何设置——它会自动信任本项目的签名包。**
 
-            由于可能存在浏览器缓存,建议使用无痕模式访问 LuCI 页面。
+            安装/升级后页面还是旧样子?是浏览器缓存,不是没装上:
+            按 **F12 → Network → 勾选 Disable cache → 刷新页面**,或直接使用无痕窗口。
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

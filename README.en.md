@@ -40,6 +40,8 @@ Download the right package format from the Releases page and install it as below
 
 Upload the `.ipk` on the **System → Software** page; or install it once via SSH, and from then on just drag files into **System → Software Installer**.
 
+> **Page still looks old after an upgrade?** It is browser cache, not a failed install: press **F12 → Network → tick Disable cache → reload**, or just use an incognito window.
+
 ## Direct web install (apk signing trust)
 
 OpenWrt 25.x rejects unsigned apk files by default, so uploading them on the official Software page fails. Every release of this project ships its signing public key; add it once and the official page installs our apks directly, **no SSH at all**:
