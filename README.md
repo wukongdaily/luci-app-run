@@ -28,21 +28,21 @@
 
 ## 安装方法
 
- Releases 页下载对应格式的包，在 **系统 → 软件安装器** 里拖入即可。
+ Releases 页下载对应格式的包，按下面对应系统安装（装好后，以后所有第三方包都在 **系统 → 软件安装器** 里拖入即可）。
 
-### OpenWrt 25.12.x（apk）
+### OpenWrt 25.12.x（apk）——全程网页，无需 SSH
 
-先解锁第三方包安装开关，然后拖入 `.apk`：
+1. **贴一次公钥**：打开 Releases 页，下载 `wukongdaily-luci-app-run.rsa2048.pub`，全文复制到 **系统 → 管理权 → 仓库公钥**，点击添加
+2. **网页直装**：**系统 → 软件包 → 上传安装包**，选择 `luci-app-run-*.apk` 安装（本项目的包均已正式签名，验签直接通过）
+3. 之后升级走"软件安装器"页内的**检查更新 → 立即升级**，或重复第 2 步
 
-```sh
-wget -O toggle.sh https://cafe.cpolar.cn/wkdaily/cool/raw/branch/master/apk-untrusted-toggle.sh && sh toggle.sh
-```
-
-（ImageBuilder 制作的镜像已默认带此开关，无需手动执行。）
+> 固件没有"仓库公钥"页面时，用一次 SSH 放公钥即可，之后同样全程网页：
+> `wget -O /etc/apk/keys/wukongdaily-luci-app-run.rsa2048.pub <公钥地址>`
+> 用 [ImmortalWrt-ImageBuilder 工作流](https://github.com/wukongdaily/ImmortalWrt-ImageBuilder) 自制的固件已出厂内置本安装器，跳过本节。
 
 ### OpenWrt 21 ~ 24.10（opkg）
 
-在 **系统 → 软件安装器** 拖入 `.ipk` 即可；也可在 系统——软件包 页面上传安装。
+在 **系统 → 软件包** 页面上传 `.ipk` 安装；或先 SSH 装一次，之后全部走 **系统 → 软件安装器** 拖入。
 
 ## 网页直装（apk 签名信任）
 
