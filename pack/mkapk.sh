@@ -192,7 +192,7 @@ elif command -v docker >/dev/null 2>&1; then
 		else
 			echo '==> 未找到签名密钥,产出未签名包'
 		fi
-		apk mkpkg -o /out/$NAME-$VERSION-r$REL.apk $sigarg \
+		apk mkpkg -o /out/$NAME-$VERSION-r$REL.apk \$sigarg \
 			-I 'name:$NAME' \
 			-I 'version:$VERSION-r$REL' \
 			-I arch:noarch \
