@@ -66,7 +66,7 @@ make package/luci-app-run/compile V=s
 
 ## Screenshot
 
-<img width="3772" height="1674" alt="Software Installer UI" src="screencap/screencap.jpg" />
+<img width="3766" height="1660" alt="Software Installer UI (English)" src="screencap/screencap-en.jpg" />
 
 ## ❤️ Support the author ⬇️⬇️
 
