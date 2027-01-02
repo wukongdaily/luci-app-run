@@ -233,8 +233,11 @@ write_state() {
     local log="$3"
     local started="$4"
     local type="$5"
+    local pidstart
+    pidstart="$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null)"
     {
         printf 'PID="%s"\n' "$pid"
+        printf 'PIDSTART="%s"\n' "$pidstart"
         printf 'FILE="%s"\n' "$file"
         printf 'LOG="%s"\n' "$log"
         printf 'STARTED="%s"\n' "$started"
@@ -251,6 +254,15 @@ is_running() {
     [ -n "$pid" ] || return 1
     
     [ -d "/proc/$pid" ] || return 1
+    
+    # PID-reuse guard: a recycled PID keeps /proc but has a different start time.
+    # Without this, a later `rpcd/luci-app-run call download_start` subshell that
+    # happens to inherit the old task's PID matches the "luci-app-run" cmdline
+    # heuristic and falsely reports "installer still running" right after a
+    # download completes.
+    if [ -n "$PIDSTART" ]; then
+        [ "$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null)" = "$PIDSTART" ] || return 1
+    fi
     
     # zombies are dead for our purposes
     if [ -r "/proc/$pid/status" ]; then
