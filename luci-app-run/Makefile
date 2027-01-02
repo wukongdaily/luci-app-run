@@ -7,7 +7,7 @@ PKG_RELEASE:=69
 
 LUCI_TITLE:=LuCI support for running installers and packages
 LUCI_DESCRIPTION:=Drag-and-drop installer for LuCI: runs .run/.sh scripts, installs .ipk/.apk packages and .zip/.tar.gz bundles, with web download, format pre-check, online self-update and colorful live logs.
-LUCI_DEPENDS:=+luci-base +rpcd +libubox
+LUCI_DEPENDS:=+luci-base +rpcd +libubox +unzip
 LUCI_PKGARCH:=all
 
 PKG_MAINTAINER:=wukongdaily <wukongdaily@gmail.com>
