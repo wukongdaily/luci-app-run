@@ -57,6 +57,8 @@ jobs:
           docker run --rm -v "$PWD/dist:/d" openwrt/rootfs:x86_64-openwrt-24.10 sh -c '
             set -e
             mkdir -p /var/lock
+            # resolve real deps (e.g. unzip) from official 24.10 feeds first
+            opkg update >/dev/null 2>&1 || true
             f=$(ls /d/*.ipk | head -1)
             opkg install --force-depends "$f" >/dev/null
             test -x /usr/libexec/rpcd/luci-app-run || exit 1
