@@ -50,8 +50,6 @@ OpenWrt 25.x rejects unsigned apk files by default, so uploading them on the off
 
 > The Software Installer itself is unaffected — it always installs with `--allow-untrusted`, so any package can be dragged in and installed.
 
-For maintainers: the signing key pair is generated once with `sh scripts/gen-signing-key.sh`; the private key lives in GitHub secrets (`APK_SIGN_KEY` / `APK_SIGN_CERT`) and CI signs automatically at build time; the public key is committed to the repo and shipped with every Release and the Pages site.
-
 ## Building with the OpenWrt SDK
 
 Copy or symlink this directory into the package feed of an OpenWrt SDK, for example:

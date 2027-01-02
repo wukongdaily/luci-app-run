@@ -50,8 +50,6 @@ OpenWrt 25.x 默认拒绝未签名的 apk，官方软件页上传会失败。本
 
 > 软件安装器自身不受影响——它始终以 `--allow-untrusted` 安装，任何包都能拖入即装。
 
-维护者：签名密钥由 `sh scripts/gen-signing-key.sh` 一次性生成，私钥保存为 GitHub secrets（`APK_SIGN_KEY` / `APK_SIGN_CERT`），CI 构建时自动签名；公钥入库并随每个 Release 与 Pages 站点发布。
-
 ## 使用 OpenWrt SDK 编译
 
 将本目录复制或软链接到 OpenWrt SDK 的 package feed 中，例如：
